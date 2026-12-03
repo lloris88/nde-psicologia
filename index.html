@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Conferência de Provas</title>
+</head>
+<body>
+<main>
+<h1>Conferência de Provas</h1>
+<div id="pacoteBanner"><p class="note">Carregando o semestre…</p></div>
+<p class="sub" id="subtxt">Envie a prova em PDF. O app confere cabeçalho, formato, pontuação e datas e mostra o que precisa ser ajustado antes do envio. A prova é lida no seu computador e não é enviada para lugar nenhum.</p>
+
+<section class="card">
+  <h2><span class="num" id="num2">1</span> Provas em PDF</h2>
+  <label class="drop" id="dropP"><input type="file" id="fileP" accept=".pdf,application/pdf" multiple>
+    <b>Clique ou arraste uma ou mais provas aqui</b><br>Você pode conferir várias de uma vez</label>
+  <p class="note">Os dados da sua turma (disciplina, código, professor, turno e dias de aula) são buscados no cadastro do semestre a partir do código da turma no cabeçalho. Ao final, o app registra só o resultado da conferência (quantidade de erros e avisos, tipo e data da prova) e gera um protocolo. O PDF e o texto da prova não são enviados.</p>
+  <p class="note">Corrigiu a prova? Envie o PDF de novo: cada envio conta como uma nova tentativa. Quando aparecer “Sem pendências”, baixe ou copie o relatório e anexe ao e-mail para a coordenação junto com a prova.</p>
+</section>
+
+<!-- Regras fixas do semestre (mantidas da versão original; ficam ocultas para o professor). -->
+<details class="card rules hide" id="rules">
+  <summary>Regras de conferência (padrão do semestre)</summary>
+  <div class="rg">
+    <label>Questões objetivas<input type="number" id="rObj" value="8" min="0"></label>
+    <label>Questões discursivas<input type="number" id="rDis" value="2" min="0"></label>
+    <label>Mínimo por discursiva (pts)<input type="number" id="rMin" value="5" step="0.5" min="0"></label>
+    <label>Valor de N1, N2 e 2ª chamada (pts)<input type="number" id="rN" value="30" step="0.5" min="0"></label>
+    <label>Valor do Teste / TPI (pts)<input type="number" id="rT" value="10" step="0.5" min="0"></label>
+    <label>Discursivas na 2ª chamada (sem chegada tardia)<input type="number" id="rSeg" value="5" min="0"></label>
+    <label>Valor do Exame Final (pts)<input type="number" id="rEx" value="100" step="0.5" min="0"></label>
+    <label>Campus esperado (opcional)<input type="text" id="rCampus" placeholder="ex.: Duque de Caxias"></label>
+  </div>
+  <div class="chk" id="rTipos"></div>
+</details>
+
+<div id="results"></div>
+<p class="rodape"><a href="admin/">Área da coordenação</a></p>
+</main>
+<script type="module" src="/src/conferencia/conferencia.js"></script>
+</body>
+</html>

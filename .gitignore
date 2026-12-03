@@ -1,0 +1,21 @@
+# dependências e build
+node_modules/
+dist/
+# variáveis locais (URL/chave do Supabase ficam nos segredos do GitHub)
+.env
+.env.*
+!.env.example
+# NUNCA versionar dados reais: planilhas, provas, relatórios, exportações
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.pdf
+*.txt
+!public/robots.txt
+Relatorio_*
+# arquivos auxiliares de teste
+tests/dados/
+tests/saida/
+scripts/.original-logic.js
+.DS_Store

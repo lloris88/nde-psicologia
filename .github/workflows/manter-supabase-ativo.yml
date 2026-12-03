@@ -1,0 +1,24 @@
+# O plano gratuito do Supabase pausa projetos sem uso por cerca de 7 dias.
+# Esta tarefa faz uma consulta leve a cada 3 dias (inclusive nas férias) para evitar a pausa.
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: "17 11 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar o semestre ativo
+        env:
+          URL: ${{ secrets.VITE_SUPABASE_URL }}
+          KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          curl -sf -X POST "$URL/rest/v1/rpc/buscar_turma" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -d '{"codigo_turma":""}' > /dev/null && echo "Supabase respondeu."

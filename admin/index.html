@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Coordenação – Conferência de Provas</title>
+</head>
+<body>
+<main class="largo">
+
+<section id="telaLogin" class="hide">
+  <h1>Área da coordenação</h1>
+  <p class="sub">Acesso restrito.</p>
+  <form class="card login" id="formLogin">
+    <label class="f">Senha<input type="password" id="senha" autocomplete="current-password" required></label>
+    <button class="pri" type="submit">Entrar</button>
+    <p id="msgLogin" class="note"></p>
+  </form>
+  <p class="note"><a href="../">Voltar à conferência de provas</a></p>
+</section>
+
+<section id="telaAdmin" class="hide">
+  <div class="topo">
+    <h1>Área da coordenação</h1>
+    <nav id="abas">
+      <button data-aba="semestre" class="ativa">Semestre</button>
+      <button data-aba="conferencias">Conferências recebidas</button>
+      <button data-aba="desempenho">Desempenho dos professores</button>
+      <button data-aba="conta">Senha</button>
+      <button id="sair">Sair</button>
+    </nav>
+  </div>
+
+  <!-- ===== Semestre (antigo Gerador do semestre) ===== -->
+  <div data-painel="semestre">
+    <section class="card">
+      <h2>Semestres cadastrados</h2>
+      <div id="listaSemestres"><p class="note">Carregando…</p></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">1</span> Semestre</h2>
+      <div class="row2">
+        <label class="f">Identificação (aparece para o professor)<input type="text" id="sem" placeholder="ex.: 2026/2" maxlength="40"></label>
+        <label class="f">Válido até<input type="date" id="val"></label>
+      </div>
+      <p class="note">Depois da data de validade, a página dos professores mostra o aviso de versão vencida. Se a identificação já existir, o semestre é atualizado.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span> Planilha de turmas (.xlsx)</h2>
+      <label class="drop" id="dropX"><input type="file" id="fileX" accept=".xlsx,.xls,.csv"><b>Clique ou arraste a planilha aqui</b><br><span class="note">Opcional ao só editar datas. Ao reenviar, as turmas do semestre são substituídas; as conferências já gravadas são mantidas.</span></label>
+      <div id="sheetInfo" class="note"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">3</span> Calendário acadêmico (disciplinas presenciais)</h2>
+      <div class="row"><b>N1</b><label class="f">Início<input type="date" id="n1i"></label><label class="f">Fim<input type="date" id="n1f"></label></div>
+      <div class="row"><b>N2</b><label class="f">Início<input type="date" id="n2i"></label><label class="f">Fim<input type="date" id="n2f"></label></div>
+      <div class="row"><b>2ª chamada</b><label class="f">Início<input type="date" id="sgi"></label><label class="f">Fim<input type="date" id="sgf"></label></div>
+      <div class="row"><b>Exame final</b><label class="f">Início<input type="date" id="exi"></label><label class="f">Fim<input type="date" id="exf"></label></div>
+      <p class="note">N1 e N2: data fora da janela ou em dia da semana diferente do da disciplina vira <b>erro</b>. 2ª chamada e exame final: só <b>aviso</b>. Se deixar uma janela em branco, essa conferência de data não é feita.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">4</span> Gravar</h2>
+      <label class="opt"><input type="checkbox" id="ativar" checked> <span>Tornar este o <b>semestre ativo</b> (é o que os professores veem).</span></label>
+      <p style="margin-top:12px"><button class="pri" id="gravar">Gravar semestre</button> <span id="msgGravar" class="note"></span></p>
+    </section>
+  </div>
+
+  <!-- ===== Conferências recebidas ===== -->
+  <div data-painel="conferencias" class="hide">
+    <section class="card">
+      <h2>Achar pelo protocolo</h2>
+      <div class="row2">
+        <label class="f">Protocolo do relatório<input type="text" id="buscaProt" placeholder="ex.: 7K2M-9QXA" maxlength="12"></label>
+        <button id="btnProt" style="align-self:flex-end">Procurar</button>
+      </div>
+      <div id="resProt"></div>
+    </section>
+    <section class="card">
+      <h2>Filtros</h2>
+      <div class="filtros">
+        <label class="f">Semestre<select id="fSem"></select></label>
+        <label class="f">Professor<input type="text" id="fProf"></label>
+        <label class="f">Turma<input type="text" id="fTurma"></label>
+        <label class="f">Status<select id="fStatus"><option value="">Todos</option><option value="ok">Sem pendências</option><option value="pend">Com pendências</option><option value="erro">Com erros</option></select></label>
+        <label class="f">Enviado de<input type="date" id="fDe"></label>
+        <label class="f">até<input type="date" id="fAte"></label>
+      </div>
+      <div class="tools">
+        <button id="btnRecarregar">Atualizar</button>
+        <button id="btnCsvConf">Exportar CSV</button>
+        <button id="btnExcluir" class="perigo">Excluir selecionados</button>
+        <span id="contConf" class="note"></span>
+      </div>
+    </section>
+    <div id="tabConf"></div>
+  </div>
+
+  <!-- ===== Desempenho ===== -->
+  <div data-painel="desempenho" class="hide">
+    <section class="card aviso">
+      <b>Atenção ao interpretar.</b> Estes números vêm das conferências feitas na página pública, <b>sem login</b>. O professor é identificado pelo código da turma no cabeçalho da prova, e o nome gravado é o da planilha. Uma conferência pode ter sido feita por outra pessoa (um colega, um monitor ou alguém testando). Use como indício, não como prova. O campo “Validado pelo NDE” nunca conta como erro.
+    </section>
+    <section class="card">
+      <div class="filtros">
+        <label class="f">Semestre<select id="dSem"></select></label>
+        <label class="f">Professor<input type="text" id="dProf"></label>
+      </div>
+      <div class="tools"><button id="btnCsvDes">Exportar CSV (por semestre)</button><button id="btnCsvEvo">Exportar CSV (evolução)</button><span class="note">Clique no título de uma coluna para ordenar.</span></div>
+    </section>
+    <h2 class="h2s">Por professor e semestre</h2>
+    <p class="note">“Errou a formatação” = a primeira tentativa daquela prova teve pelo menos um erro. Uma “prova” é a combinação semestre + turma + disciplina + tipo de avaliação + professor.</p>
+    <div id="tabDes"></div>
+    <h2 class="h2s">Evolução entre semestres</h2>
+    <p class="note">Percentual de provas com erro na 1ª tentativa (entre parênteses: nº de provas). Tendência = último semestre menos o primeiro; negativo é melhora.</p>
+    <div id="tabEvo"></div>
+  </div>
+
+  <!-- ===== Conta ===== -->
+  <div data-painel="conta" class="hide">
+    <section class="card">
+      <h2>Trocar a senha</h2>
+      <form id="formSenha" class="row2">
+        <label class="f">Nova senha (mín. 10 caracteres)<input type="password" id="nova1" minlength="10" autocomplete="new-password" required></label>
+        <label class="f">Repita a nova senha<input type="password" id="nova2" minlength="10" autocomplete="new-password" required></label>
+        <button class="pri" type="submit" style="align-self:flex-end">Trocar senha</button>
+      </form>
+      <p id="msgSenha" class="note"></p>
+    </section>
+  </div>
+</section>
+</main>
+<script type="module" src="/src/admin/admin.js"></script>
+</body>
+</html>

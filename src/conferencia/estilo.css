@@ -1,0 +1,53 @@
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2230;--mut:#5d6677;--line:#dfe3ea;--acc:#2456d6;--accbg:#e8eefc;
+--ok:#12794a;--okbg:#e2f5ea;--er:#b3261e;--erbg:#fdeceb;--wa:#8a5a00;--wabg:#fff3d6;--in:#44506a;--inbg:#eceff5}
+@media (prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1c2029;--ink:#e8ebf1;--mut:#9aa3b5;--line:#2c3240;--acc:#7da2ff;--accbg:#232c45;
+--ok:#5fd39a;--okbg:#17302336;--er:#ff8a80;--erbg:#3a1d1b;--wa:#f2c15a;--wabg:#392e12;--in:#a9b3c9;--inbg:#252b38}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:24px;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;font-weight:600}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--mut);cursor:pointer;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--acc);background:var(--accbg);color:var(--ink)}
+.drop input{display:none}
+.drop b{color:var(--ink)}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.er{background:var(--erbg);color:var(--er)}
+.pill.wa{background:var(--wabg);color:var(--wa)}.pill.in{background:var(--inbg);color:var(--in)}
+.sheetinfo{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:14px}
+.sheetinfo span b{font-weight:600}
+details.rules summary{cursor:pointer;font-weight:600}
+.rg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:12px}
+.rg label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
+.rg input[type=number],.rg input[type=text],select{padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit}
+.chk{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px}
+.chk label{display:flex;gap:5px;align-items:center;color:var(--ink)}
+.res{border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden;background:var(--card)}
+.res>summary{list-style:none;cursor:pointer;padding:14px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.res>summary::-webkit-details-marker{display:none}
+.res .fn{font-weight:600;word-break:break-all;flex:1;min-width:200px}
+.banner{padding:12px 18px;font-weight:600;border-top:1px solid var(--line)}
+.banner.ok{background:var(--okbg);color:var(--ok)}.banner.er{background:var(--erbg);color:var(--er)}
+.body{padding:4px 18px 18px}
+.body h3{font-size:14px;margin:18px 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:600}
+td.k{font-weight:600}
+td.d{color:var(--mut);font-size:13px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+button{font:inherit;padding:7px 13px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+code.name{background:var(--inbg);padding:3px 7px;border-radius:6px;font-size:13px;word-break:break-all}
+.err{color:var(--er)}
+.hide{display:none}
+.spin{color:var(--mut)}
+@media(max-width:640px){th:nth-child(3),td:nth-child(3){display:none}}
+.rodape{margin-top:40px;text-align:center;font-size:12px}
+.rodape a{color:var(--mut)}
+.res>summary .pill.in{font-weight:500}
