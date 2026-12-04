@@ -136,14 +136,16 @@ function parseQuestions(text){
     if(!pm) pm = /^QUEST[ÃA]O\s*\d+\s*[–—:-]?\s*valor\s*[:–—-]?\s*(\d+(?:[.,]\d+)?)/i.exec(head);
     const clean = seg.replace(/C[ÓO]DIGO DA DISCIPLINA[^\n]*?P[áa]gina\s*\d+/gi, " ").replace(/_{3,}/g, " ");
     const picks = []; let want = 0;
-    for(const a of clean.matchAll(/(?:^|[\s\n])([A-E])\s*\)\s/g)){
-      if(a[1] === "ABCDE"[want]){ picks.push({i:a.index + a[0].indexOf(a[1]), e:a.index + a[0].length}); want++; }
+    /* AJUSTE autorizado pela coordenação (dez/2026): aceita alternativas "(A) texto" além de "A) texto",
+       e letras em linhas seguidas ("(D)\n(E)") — o espaço depois do ")" não é mais consumido. */
+    for(const a of clean.matchAll(/(?:^|[\s\n])\(?([A-E])\s*\)(?=\s)/g)){
+      if(a[1] === "ABCDE"[want]){ picks.push({i:a.index + a[0].search(/\(?[A-E]/), e:a.index + a[0].length}); want++; }
     }
     const hd = /^\s*QUEST[ÃA]O\s*\d+\s*(?:\([^)]*\))?\s*[–—-]?/i.exec(clean);
     const stem = clean.slice(hd ? hd[0].length : 0, picks.length ? picks[0].i : clean.length);
     const altTxt = picks.map((p, k) => clean.slice(p.e, k + 1 < picks.length ? picks[k + 1].i : clean.length).trim());
     const letters = [];
-    for(const a of seg.matchAll(/(?:^|[\s\n])([A-H])\s*\)\s/g)) letters.push(a[1]);
+    for(const a of seg.matchAll(/(?:^|[\s\n])\(?([A-H])\s*\)(?=\s)/g)) letters.push(a[1]);  /* idem: "(A)" ou "A)" */
     const distinct = [...new Set(letters)];
     const objetiva = distinct.length >= 3;
     qs.push({
