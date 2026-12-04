@@ -2,6 +2,7 @@
 /* Lógica de conferência copiada do arquivo original (conferencia-provas.template.html).
    Mudanças: dados da turma vêm do Supabase (RPC buscar_turma) em vez do PACOTE embutido;
    cada conferência é registrada (RPC registrar_conferencia) e o relatório ganha o protocolo. */
+import { campusConfere } from "../lib/campus.js";
 import "./estilo.css";
 import * as pdfjs from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.js?url";
@@ -265,7 +266,7 @@ function analyze(fileName, pdf, rules, override){
 
   const campusEsp = rules.campus;
   /* REGRA dez/2026: campus errado é ERRO; curso e nome da disciplina divergentes são AVISO. */
-  campo("Campus", H.campus, campusEsp || null, v => nk(v) === nk(campusEsp) || nk(v).includes(nk(campusEsp)));
+  campo("Campus", H.campus, campusEsp || null, v => campusConfere(v, campusEsp), `Campus diferente do esperado (${campusEsp}). Formas abreviadas do mesmo campus são aceitas; outro campus é erro.`);
   campo("Curso", H.curso, row && row.curso ? row.curso : null, v => nk(v) === nk(row.curso), "", WA);
   campo("Nome da disciplina", H.discNome, row ? row.disc : null, v => nk(v) === nk(row.disc), "", WA);
 

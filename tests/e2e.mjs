@@ -31,7 +31,7 @@ await page.waitForSelector("#telaAdmin:not(.hide)");
 ok(true, "login com a senha correta");
 await page.fill("#sem", "2026/2");
 await page.fill("#val", "2027-02-28");
-await page.fill("#campus", "Campus Teste");
+await page.fill("#campus", "Duque de Caxias");
 await page.setInputFiles("#fileX", process.env.PLANILHA);
 await page.waitForSelector("#sheetInfo .pill.ok");
 for(const [id, v] of Object.entries({n1i:"2026-09-21", n1f:"2026-10-03", n2i:"2026-11-23", n2f:"2026-12-05", sgi:"2026-12-07", sgf:"2026-12-12", exi:"2026-12-14", exf:"2026-12-19"})) await page.fill("#" + id, v);

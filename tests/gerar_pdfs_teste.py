@@ -41,7 +41,7 @@ def prova(nome, data, nde, disc_pts, obj_pts, linhas=True, turma=None, logo=None
         nonlocal y
         if y < 60: c.showPage(); y = 800
         c.setFont("DV", s); c.drawString(40, y, t); y -= 14
-    L("Campus: Campus Teste")
+    L("Campus: Caxias")
     L(f"Curso: {info['curso']}")
     L(f"Nome da disciplina: {info['disc']}")
     L(f"Código da disciplina: {info['cod']}")
