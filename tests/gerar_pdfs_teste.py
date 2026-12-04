@@ -33,8 +33,10 @@ TEMAS = ["memória de trabalho em adultos", "desenvolvimento da linguagem infant
          "teoria do apego e vínculos", "avaliação psicológica escolar", "processos grupais nas organizações",
          "neurotransmissores e humor", "psicologia social e preconceito", "estudo de caso sobre ansiedade", "políticas públicas de saúde mental"]
 
-def prova(nome, data, nde, disc_pts, obj_pts):
+def prova(nome, data, nde, disc_pts, obj_pts, linhas=True, turma=None, logo=None):
     c = canvas.Canvas(f"{out}/{nome}", pagesize=A4); y = 800
+    if logo:  # faixa colorida no topo, no lugar da logo (vermelha = atual, azul = modelo antigo)
+        c.setFillColorRGB(*logo); c.rect(40, 812, 160, 22, fill=1, stroke=0); c.setFillColorRGB(0, 0, 0)
     def L(t, s=9):
         nonlocal y
         if y < 60: c.showPage(); y = 800
@@ -44,7 +46,7 @@ def prova(nome, data, nde, disc_pts, obj_pts):
     L(f"Nome da disciplina: {info['disc']}")
     L(f"Código da disciplina: {info['cod']}")
     L(f"Professor: {info['prof']}")
-    L(f"Código da turma: {info['turma']}")
+    L(f"Código da turma: {turma or info['turma']}")
     L(f"Turno: {info['turno']}")
     L(f"Data da aplicação: {data}")
     L("☐ Teste ☒ N1 ☐ N2 ☐ 2ª Ch. N1 ☐ 2ª Ch. N2 ☐ Exame Final")
@@ -65,6 +67,8 @@ def prova(nome, data, nde, disc_pts, obj_pts):
         n = 9 + i
         L(f"QUESTÃO {n:02d} ({str(p).replace('.', ',')} pontos)")
         L(f"Discorra criticamente sobre {TEMAS[8+i]}, apresentando argumentos e exemplos próprios.")
+        if linhas:
+            for _ in range(7): L("_" * 95)
     c.save()
 
 titulo = lambda s: re.sub(r"\b(Da|De|Do|Das|Dos|E)\b", lambda m: m.group(0).lower(), " ".join(w.capitalize() for w in str(s).lower().split()))
@@ -76,6 +80,11 @@ prova("prova_com_erros.pdf", info["data_errada"], True, [4, 4], [2.5]*8)
 import os; os.makedirs(f"{out}/v2", exist_ok=True); os.makedirs(f"{out}/v3", exist_ok=True)
 prova("v2/" + nome_ok, info["data_certa"], False, [5, 5], [2.5]*8)
 prova("v3/" + nome_ok, info["data_certa"], True, [5, 5], [2.5]*8)
+# 4) sem linhas para as discursivas e dois códigos de turma: só avisos ("é para deixar assim?")
+# 5) tudo certo, mas com a logo azul (modelo antigo): erro
+os.makedirs(f"{out}/v4", exist_ok=True); os.makedirs(f"{out}/v5", exist_ok=True)
+prova("v4/" + nome_ok, info["data_certa"], False, [5, 5], [2.5]*8, linhas=False, turma=f"{info['turma']} / {info['turma']}X")
+prova("v5/" + nome_ok, info["data_certa"], False, [5, 5], [2.5]*8, logo=(0.1, 0.3, 0.8))
 info["nome_ok"] = nome_ok
 json.dump(info, open(f"{out}/info.json", "w"), ensure_ascii=False)
 print("PDFs gerados para turma", info["turma"], "disciplina", info["cod"], "| dia certo", info["data_certa"])

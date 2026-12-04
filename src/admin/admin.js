@@ -57,8 +57,8 @@ async function carregarSemestres(){
   SEMESTRES = data;
   const el = $("listaSemestres");
   if(!data.length){ el.innerHTML = `<p class="note">Nenhum semestre cadastrado ainda. Preencha os passos abaixo.</p>`; return data; }
-  el.innerHTML = `<div class="tw"><table><tr><th>Semestre</th><th>Situação</th><th>Válido até</th><th class="n">Turmas/disciplinas</th><th class="n">Professores</th><th class="n">Conferências</th><th></th></tr>${
-    data.map(s => `<tr><td><b>${esc(s.rotulo)}</b></td><td>${s.ativo ? '<span class="pill ok">Ativo</span>' : '<span class="pill in">Inativo</span>'}</td><td>${br(s.validade)}</td><td class="n">${s.qtd_turmas}</td><td class="n">${s.qtd_professores}</td><td class="n">${s.qtd_conferencias}</td>
+  el.innerHTML = `<div class="tw"><table><tr><th>Semestre</th><th>Situação</th><th>Válido até</th><th>Campus</th><th class="n">Turmas/disciplinas</th><th class="n">Professores</th><th class="n">Conferências</th><th></th></tr>${
+    data.map(s => `<tr><td><b>${esc(s.rotulo)}</b></td><td>${s.ativo ? '<span class="pill ok">Ativo</span>' : '<span class="pill in">Inativo</span>'}</td><td>${br(s.validade)}</td><td>${esc(s.campus || "—")}</td><td class="n">${s.qtd_turmas}</td><td class="n">${s.qtd_professores}</td><td class="n">${s.qtd_conferencias}</td>
       <td><button data-editar="${s.id}">Editar</button> ${s.ativo ? "" : `<button data-ativar="${s.id}">Tornar ativo</button>`}</td></tr>`).join("")}</table></div>`;
   el.querySelectorAll("[data-ativar]").forEach(b => b.onclick = async () => {
     const s = SEMESTRES.find(x => x.id == b.dataset.ativar);
@@ -68,7 +68,7 @@ async function carregarSemestres(){
   });
   el.querySelectorAll("[data-editar]").forEach(b => b.onclick = () => {
     const s = SEMESTRES.find(x => x.id == b.dataset.editar);
-    $("sem").value = s.rotulo; $("val").value = s.validade || ""; $("ativar").checked = s.ativo;
+    $("sem").value = s.rotulo; $("val").value = s.validade || ""; $("campus").value = s.campus || ""; $("ativar").checked = s.ativo;
     const c = s.calendario || {};
     for(const [k, a, f] of [["N1","n1i","n1f"],["N2","n2i","n2f"],["SEG","sgi","sgf"],["EX","exi","exf"]]){ $(a).value = c[k]?.ini || ""; $(f).value = c[k]?.fim || ""; }
     $("msgGravar").textContent = "Editando " + s.rotulo + ". Envie a planilha só se quiser substituir as turmas.";
@@ -116,7 +116,7 @@ $("gravar").onclick = async () => {
   $("gravar").disabled = true; msg.textContent = "Gravando…";
   const {data, error} = await sb.rpc("importar_semestre", {
     p_rotulo:rot, p_validade:$("val").value || null, p_calendario:cal,
-    p_turmas: ROWS ? paraBanco(ROWS) : null, p_ativar:$("ativar").checked
+    p_turmas: ROWS ? paraBanco(ROWS) : null, p_ativar:$("ativar").checked, p_campus:$("campus").value.trim() || null
   });
   $("gravar").disabled = false;
   if(error){ msg.innerHTML = `<span class="err">Erro: ${esc(traduzErro(error.message))}</span>`; return; }
@@ -141,6 +141,7 @@ async function buscarTodas(semestreId){
 const rotuloSem = id => (SEMESTRES.find(s => s.id === id) || {}).rotulo || String(id);
 const statusTxt = r => r.sem_pendencias ? "Sem pendências" : (r.qtd_erros ? "Com erros" : "Só avisos");
 const catsTxt = r => (r.categorias_erro || []).map(c => ROTULO_CATEGORIA[c] || c).join(", ");
+const mantTxt = r => (r.avisos_ignorados || []).map(c => ROTULO_CATEGORIA[c] || c).join(", ");
 
 const COL_CONF = [
   {chave:"sel", titulo:"", html:r => `<input type="checkbox" data-sel="${r.id}" ${SELEC.has(r.id) ? "checked" : ""}>`, csv:() => null},
@@ -158,7 +159,8 @@ const COL_CONF = [
   {chave:"qtd_erros", titulo:"Erros", num:true},
   {chave:"qtd_avisos", titulo:"Avisos", num:true},
   {chave:"status", titulo:"Status", ordem:statusTxt, html:r => `<span class="pill ${r.sem_pendencias ? "ok" : r.qtd_erros ? "er" : "wa"}">${statusTxt(r)}</span>`, csv:statusTxt},
-  {chave:"categorias_erro", titulo:"Categorias de erro", html:r => `<span class="cats">${esc(catsTxt(r))}</span>`, csv:catsTxt, ordem:catsTxt}
+  {chave:"categorias_erro", titulo:"Categorias de erro", html:r => `<span class="cats">${esc(catsTxt(r))}</span>`, csv:catsTxt, ordem:catsTxt},
+  {chave:"avisos_ignorados", titulo:"Avisos mantidos pelo professor", html:r => `<span class="cats">${esc(mantTxt(r))}</span>`, csv:mantTxt, ordem:mantTxt}
 ];
 let CONF = [], SELEC = new Set(), estConf = {chave:"criado_em", desc:true}, filtradas = [];
 

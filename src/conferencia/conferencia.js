@@ -6,7 +6,8 @@ import "./estilo.css";
 import * as pdfjs from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.js?url";
 import { sb } from "../lib/supabase.js";
-import { categoriasDe, contarPendencias, ITEM_NDE } from "../lib/categorias.js";
+import { codigosDe, ITEM_NDE } from "../lib/categorias.js";
+import { analisarVisual, espacoResposta, LIMIAR_CAIXA_PINTADA, ESPACO_MINIMO_RESPOSTA } from "./visual.js";
 
 /* Para tirar a linha "Protocolo: XXXX-XXXX" do relatório copiado/baixado, troque para false. */
 const PROTOCOLO_NO_RELATORIO = true;
@@ -37,7 +38,7 @@ const TIPOS = [
   {key:"N2", label:"N2", fmt:true},
   {key:"2CHN1", label:"2ª Ch. N1", fmt:true},
   {key:"2CHN2", label:"2ª Ch. N2", fmt:true},
-  {key:"EXAMEFINAL", label:"Exame Final", fmt:false}
+  {key:"EXAMEFINAL", label:"Exame Final", fmt:true}   /* exame final também é 8 objetivas + 2 discursivas */
 ];
 const tipoRules = document.getElementById("rTipos");
 TIPOS.forEach(t => {
@@ -64,15 +65,24 @@ const DIAS_NOME = ["domingo","segunda-feira","terça-feira","quarta-feira","quin
 async function readPdf(file){
   const data = new Uint8Array(await file.arrayBuffer());
   const doc = await pdfjs.getDocument({data, useSystemFonts:true, isEvalSupported:false}).promise;
-  const pages = [];
+  const pages = [], layout = [];
+  let visual = null;
   for(let p = 1; p <= doc.numPages; p++){
     const page = await doc.getPage(p);
     const tc = await page.getTextContent();
+    const vp = page.getViewport({scale:1});
     let s = "";
-    for(const it of tc.items){ s += it.str; if(it.hasEOL) s += "\n"; }
+    const its = [];
+    for(const it of tc.items){
+      its.push({str:it.str, x:it.transform[4], y:it.transform[5], w:it.width, h:it.height || Math.abs(it.transform[3]), off:s.length});
+      s += it.str; if(it.hasEOL) s += "\n";
+    }
     pages.push(s);
+    layout.push({w:vp.width, h:vp.height, items:its});
+    /* aparência da 1ª página: caixas pintadas e cor da logo */
+    if(p === 1){ try{ visual = await analisarVisual(page, its); }catch(e){ visual = null; } }
   }
-  return {pages, text: pages.join("\n")};
+  return {pages, text: pages.join("\n"), layout, visual};
 }
 
 /* ---------- cabeçalho ---------- */
@@ -104,6 +114,7 @@ function parseHeader(text){
   const boxes = seg => [...seg.matchAll(/([☐☒☑✔✓✅])\s*([^☐☒☑✔✓✅]*)/g)].map(m => ({checked:m[1] !== "☐", text:m[2].trim().replace(/\s+l$/, "").trim()}));
   const h = {found: Object.keys(pos).length};
   for(const k of ["campus","curso","discNome","discCod","prof","turma","turno","data","modelo","copias","aluno","matric"]) h[k] = val(k);
+  h.turmaRaw = h.turma || ""; h.discCodRaw = h.discCod || "";   /* NOVO: texto original, para achar mais de um código */
   h.turma = (h.turma || "").replace(/\s+/g, "");
   h.valorTxt = val("valor");
   const mv = /(\d+(?:[.,]\d+)?)/.exec(h.valorTxt || "");
@@ -149,11 +160,15 @@ function parseQuestions(text){
     const distinct = [...new Set(letters)];
     const objetiva = distinct.length >= 3;
     qs.push({
-      n: parseInt(m[1], 10), pontos: pm ? parseFloat(pm[1].replace(",", ".")) : defPts, herdado: !pm && defPts != null,
+      n: parseInt(m[1], 10), ini: m.index, fim: end, pontos: pm ? parseFloat(pm[1].replace(",", ".")) : defPts, herdado: !pm && defPts != null,
       tipo: objetiva ? "objetiva" : "discursiva", alts: letters.join(""), stem, altTxt
     });
   });
   const gabLines = gab >= 0 ? [...t.slice(gab).matchAll(/Q\s*(\d+)\s+A\s+B\s+C\s+D\s+E/g)].length : 0;
+  /* NOVO (regras dez/2026): valor por bloco, ex.: "QUESTÕES OBJETIVAS (2,5 cada)" e "QUESTÕES DISCURSIVAS (5 cada)". */
+  const bloco = nome => { const b = new RegExp("QUEST(?:ÕES|OES)\\s+" + nome + "[^\\n\\d]{0,25}?(\\d+(?:[.,]\\d+)?)\\s*(?:pontos?|pts?\\.?)?\\s*cada", "i").exec(t); return b ? parseFloat(b[1].replace(",", ".")) : null; };
+  const vObj = bloco("OBJETIVAS"), vDis = bloco("DISCURSIVAS");
+  for(const q of qs){ const v = q.tipo === "objetiva" ? vObj : vDis; if(v != null && (q.pontos == null || q.herdado)){ q.pontos = v; q.herdado = true; } }
   const sumPat = /quest(?:ões|oes|ão|ao)\s*(\d{1,2})\s*(?:(?:a|à|até|-|–)\s*(\d{1,2})|e\s*(\d{1,2}))?\s*[:\-–(]?\s*(?:valem\s*|vale\s*|valor\s*[:\-–]?\s*)?(\d+(?:[.,]\d+)?)\s*(?:pontos?|pts?)/gi;
   for(const m of t.matchAll(sumPat)){
     const v = parseFloat(m[4].replace(",", ".")), a = +m[1];
@@ -168,6 +183,13 @@ function parseQuestions(text){
   if(m1) key.push("“" + m1[0].replace(/\s+/g, " ").trim() + "”");
   return {qs, gabarito: gab >= 0, gabLines, key, tardia: /CHEGADATARDIA/.test(nk(t)), defPts};
 }
+
+/* NOVO: separa vários códigos escritos no mesmo campo ("X, Y", "X e Y", "X / Y"). */
+function separarCodigos(raw){
+  const partes = String(raw || "").split(/\s*[,;|+&]\s*|\s+e\s+|\s+[\/–—-]\s+|\s+/).map(x => x.trim()).filter(x => nk(x).length >= 4);
+  return partes.length > 1 ? [...new Set(partes)] : [];
+}
+function inicioPaginas(pages){ const out = []; let a = 0; for(const p of pages){ out.push(a); a += p.length + 1; } return out; }
 
 /* ---------- cruzamento com a planilha ---------- */
 function matchSheet(h, override){
@@ -193,6 +215,11 @@ function matchSheet(h, override){
 function analyze(fileName, pdf, rules, override){
   const H = parseHeader(pdf.text);
   const Q = parseQuestions(pdf.text);
+  /* NOVO: caixa pintada por cima do "☐" conta como marcada (medido na imagem da 1ª página). */
+  if(pdf.visual && pdf.visual.caixas) for(const b of H.tipos || []){
+    if(b.checked) continue;
+    if(pdf.visual.caixas.some(c => c.glifo === "☐" && nk(c.rotulo) === nk(b.text) && c.escura >= LIMIAR_CAIXA_PINTADA)){ b.checked = true; b.pintada = true; }
+  }
   const checks = [];
   const add = (grupo, nivel, item, esperado, encontrado, detalhe) => checks.push({grupo, nivel, item, esperado, encontrado, detalhe});
   const OK = "ok", ER = "er", WA = "wa", IN = "in";
@@ -206,31 +233,41 @@ function analyze(fileName, pdf, rules, override){
   /* tipo de avaliação */
   const marcados = (H.tipos || []).filter(b => b.checked);
   let tipo = null;
-  if(!H.tipos.length) add("Cabeçalho", ER, "Tipo de avaliação", "Uma opção marcada", "Caixas não encontradas", "Não identifiquei a linha Teste / N1 / N2 / 2ª Ch. / Exame Final.");
-  else if(marcados.length !== 1) add("Cabeçalho", ER, "Tipo de avaliação", "Exatamente uma opção marcada", marcados.length ? marcados.map(b => b.text).join(" + ") : "Nenhuma marcada", "");
+  /* REGRA dez/2026: tipo não marcado é AVISO (não erro). */
+  if(!H.tipos.length) add("Cabeçalho", WA, "Tipo de avaliação", "Uma opção marcada", "Caixas não encontradas", "Não identifiquei a linha Teste / N1 / N2 / 2ª Ch. / Exame Final.");
+  else if(marcados.length !== 1) add("Cabeçalho", WA, "Tipo de avaliação", "Exatamente uma opção marcada", marcados.length ? marcados.map(b => b.text).join(" + ") : "Nenhuma marcada", "Marque N1, N2, 2ª chamada ou Exame Final. Sem isso, o valor e a data não são conferidos pelo tipo da prova.");
   else {
     tipo = TIPOS.find(t => t.key === nk(marcados[0].text)) || null;
-    add("Cabeçalho", tipo ? OK : WA, "Tipo de avaliação", "Uma opção marcada", marcados[0].text, tipo ? "" : "Tipo não reconhecido; regras de formato e valor não foram aplicadas.");
+    add("Cabeçalho", tipo ? OK : WA, "Tipo de avaliação", "Uma opção marcada", marcados[0].text, tipo ? (marcados[0].pintada ? "Caixa pintada (identificada pela imagem da prova)." : "") : "Tipo não reconhecido; regras de formato e valor não foram aplicadas.");
   }
+
+  /* NOVO: mais de um código de turma/disciplina (turmas misturadas): aponta como aviso, mas aceita. */
+  const turmasCab = separarCodigos(H.turmaRaw), discsCab = separarCodigos(H.discCodRaw);
+  const existeTurma = c => SHEET && SHEET.rows.some(r => nk(r.turma) === nk(c));
+  if(turmasCab.length > 1){ const c = turmasCab.find(existeTurma); if(c) H.turma = c.replace(/\s+/g, ""); }
+  if(discsCab.length > 1 && SHEET){ const c = discsCab.find(c => SHEET.rows.some(r => nk(r.turma) === nk(H.turma) && (nk(r.cod) === nk(c) || nk(r.id) === nk(c)))); if(c) H.discCod = c; }
 
   /* planilha */
   const M = matchSheet(H, override);
+  if(turmasCab.length > 1){ const fora = turmasCab.filter(c => !existeTurma(c)); add("Cabeçalho", WA, "Mais de um código de turma", "Um código de turma", turmasCab.join(" · "), "Aceito (turmas misturadas na mesma disciplina). Conferi usando " + H.turma + "." + (fora.length ? " Não encontrado no semestre: " + fora.join(", ") + "." : "")); }
+  if(discsCab.length > 1) add("Cabeçalho", WA, "Mais de um código de disciplina", "Um código de disciplina", discsCab.join(" · "), "Aceito. Conferi usando " + H.discCod + ".");
   const row = (M.status === "ok" || M.status === "swap") ? M.row : null;
   if(M.status === "swap") add("Cabeçalho", ER, "Campos trocados", "Código da disciplina e código da turma nos campos certos", "Estão invertidos", "Em “Código da disciplina” está o código da turma (" + H.discCod + ") e em “Código da turma” está o código da disciplina (" + H.turma + "). Conferi o restante usando a turma e a disciplina corretas.");
   if(M.status === "nosheet") add("Cabeçalho", IN, "Dados da planilha", "Planilha carregada", "Não carregada", "Sem a planilha só confiro se os campos estão preenchidos e o formato das questões.");
 
-  const campo = (item, val, expected, cmp, extraDet) => {
+  const campo = (item, val, expected, cmp, extraDet, nivelFalha = ER) => {
     const v = (val ?? "").trim();
-    if(!v) return add("Cabeçalho", ER, item, expected || "Preenchido", emptyTxt, "");
+    if(!v) return add("Cabeçalho", nivelFalha, item, expected || "Preenchido", emptyTxt, "");
     if(expected == null) return add("Cabeçalho", OK, item, "Preenchido", v, "");
     const ok = cmp(v);
-    add("Cabeçalho", ok ? OK : ER, item, expected, v, ok ? "" : (extraDet || ""));
+    add("Cabeçalho", ok ? OK : nivelFalha, item, expected, v, ok ? "" : (extraDet || ""));
   };
 
   const campusEsp = rules.campus;
-  campo("Campus", H.campus, campusEsp || null, v => nk(v) === nk(campusEsp));
-  campo("Curso", H.curso, row && row.curso ? row.curso : null, v => nk(v) === nk(row.curso));
-  campo("Nome da disciplina", H.discNome, row ? row.disc : null, v => nk(v) === nk(row.disc));
+  /* REGRA dez/2026: campus errado é ERRO; curso e nome da disciplina divergentes são AVISO. */
+  campo("Campus", H.campus, campusEsp || null, v => nk(v) === nk(campusEsp) || nk(v).includes(nk(campusEsp)));
+  campo("Curso", H.curso, row && row.curso ? row.curso : null, v => nk(v) === nk(row.curso), "", WA);
+  campo("Nome da disciplina", H.discNome, row ? row.disc : null, v => nk(v) === nk(row.disc), "", WA);
 
   /* código da disciplina */
   if(!(H.discCod || "").trim()) add("Cabeçalho", ER, "Código da disciplina", row ? [row.id, row.cod].filter(Boolean).join(" ou ") : "Preenchido", emptyTxt, "");
@@ -241,8 +278,8 @@ function analyze(fileName, pdf, rules, override){
   } else add("Cabeçalho", OK, "Código da disciplina", "Preenchido", H.discCod, "");
 
   if(M.status === "ok" && M.alternatives && M.alternatives.length > 1 && !M.alternatives.some(r => tokens(r.prof) === tokens(H.prof))){
-    add("Cabeçalho", ER, "Professor", [...new Set(M.alternatives.map(r => r.prof))].join(" / "), H.prof || emptyTxt, "O nome não confere com nenhum professor da turma/disciplina na planilha.");
-  } else campo("Professor", H.prof, row ? row.prof : null, v => tokens(v) === tokens(row.prof));
+    add("Cabeçalho", WA, "Professor", [...new Set(M.alternatives.map(r => r.prof))].join(" / "), H.prof || emptyTxt, "O nome não confere com nenhum professor da turma/disciplina na planilha.");
+  } else campo("Professor", H.prof, row ? row.prof : null, v => tokens(v) === tokens(row.prof), "", WA);   /* REGRA dez/2026: aviso */
 
   if(M.status === "noturma") add("Cabeçalho", ER, "Código da turma", "Existente na planilha", H.turma || emptyTxt, "Turma não encontrada na planilha. Confira pontuação, barras e letras.");
   else if(M.status === "nodisc") add("Cabeçalho", ER, "Código da turma", "Turma com essa disciplina", H.turma, "A turma existe, mas nenhuma disciplina dela bate com o código/nome informado. Disciplinas da turma: " + [...new Set(M.rows.map(r => r.disc))].join("; "));
@@ -287,8 +324,8 @@ function analyze(fileName, pdf, rules, override){
   else if(valEsp != null) add("Cabeçalho", H.valor === valEsp ? OK : ER, "Valor da avaliação", fmtN(valEsp) + " pontos (" + tipo.label + ")", fmtN(H.valor) + " pontos", "");
   else add("Cabeçalho", OK, "Valor da avaliação", "Preenchido", fmtN(H.valor) + " pontos", "");
 
-  campo("Modelo de prova", H.modelo, null, null);
-  if(checks[checks.length - 1].nivel === ER) checks[checks.length - 1].nivel = WA, checks[checks.length - 1].detalhe = "Informe a letra do modelo (A, B…). Ela entra no nome do arquivo.";
+  campo("Modelo de prova", H.modelo, null, null);   /* REGRA dez/2026: sem modelo é ERRO */
+  if(checks[checks.length - 1].nivel === ER) checks[checks.length - 1].detalhe = "Informe a letra do modelo (A, B…). Ela entra no nome do arquivo.";
   campo("Quantidade de cópias", H.copias, null, null);
   if(checks[checks.length - 1].nivel === ER) checks[checks.length - 1].nivel = WA;
 
@@ -297,6 +334,12 @@ function analyze(fileName, pdf, rules, override){
   if(H.nde){
     const marc = H.nde.filter(b => b.checked).map(b => b.text).join(", ");
     add("Cabeçalho", IN, "Validado pelo NDE", "Preenchido pela coordenação", marc || "Não marcado", "Não é pendência: a validação é feita pela coordenação.");
+  }
+  /* NOVO: logo azul (modelo antigo) é ERRO. Cor medida na faixa superior da 1ª página. */
+  if(pdf.visual && pdf.visual.logo){
+    const cor = pdf.visual.logo.cor;
+    if(cor === "azul") add("Cabeçalho", ER, "Logo da instituição", "Logo atual da Afya Unigranrio (vermelha)", "Logo azul", "A logo azul é do modelo antigo. Use o cabeçalho atual.");
+    else if(cor === "vermelha") add("Cabeçalho", OK, "Logo da instituição", "Logo atual da Afya Unigranrio (vermelha)", "Logo vermelha", "");
   }
 
   /* formato */
@@ -318,7 +361,7 @@ function analyze(fileName, pdf, rules, override){
       add(G, dis.length === eDis ? OK : ER, "Questões discursivas", String(eDis), String(dis.length), "");
       const fracas = dis.filter(q => q.pontos != null && q.pontos < rules.min);
       const semVal = dis.filter(q => q.pontos == null);
-      add(G, fracas.length ? ER : (semVal.length || !dis.length ? WA : OK), "Valor de cada discursiva", "≥ " + fmtN(rules.min) + " pontos cada",
+      add(G, fracas.length ? ER : (semVal.length || !dis.length ? IN : OK), "Valor de cada discursiva", "≥ " + fmtN(rules.min) + " pontos cada",
         dis.map(q => "Q" + String(q.n).padStart(2, "0") + ": " + (q.pontos == null ? "?" : fmtN(q.pontos))).join(" · ") || "—",
         fracas.length ? "Abaixo do mínimo: " + fracas.map(q => "Q" + q.n).join(", ") : (semVal.length ? "Não consegui ler o valor de " + semVal.map(q => "Q" + q.n).join(", ") + ". Confira se cada discursiva vale pelo menos " + fmtN(rules.min) + " pontos." : ""));
       const fim = Q.qs.findIndex(q => q.tipo === "discursiva");
@@ -327,10 +370,11 @@ function analyze(fileName, pdf, rules, override){
     }
     /* numeração */
     const seqOk = Q.qs.every((q, i) => q.n === i + 1);
-    add(G, seqOk ? OK : ER, "Numeração das questões", "1, 2, 3…", Q.qs.map(q => q.n).join(", "), seqOk ? "" : "Numeração fora de sequência ou repetida.");
+    add(G, seqOk ? OK : WA, "Numeração das questões", "1, 2, 3…", Q.qs.map(q => q.n).join(", "), seqOk ? "" : "Numeração fora de sequência ou repetida.");
     /* pontos */
     const falta = Q.qs.filter(q => q.pontos == null);
-    if(falta.length) add(G, WA, "Pontuação por questão", "Valor em cada questão (no enunciado ou no topo da prova)", "Não li o valor de " + falta.map(q => "Q" + q.n).join(", "), "A soma não pôde ser conferida.");
+    /* REGRA dez/2026: não ter o valor em cada questão não é erro nem aviso (pode estar por bloco). */
+    if(falta.length) add(G, IN, "Pontuação por questão", "Valor em cada questão ou por bloco", "Não li o valor de " + falta.map(q => "Q" + q.n).join(", "), "Não é pendência. A soma não pôde ser conferida.");
     const soma = Q.qs.reduce((s, q) => s + (q.pontos || 0), 0);
     if(!falta.length){
       if(H.valor != null) add(G, Math.abs(soma - H.valor) < 1e-9 ? OK : ER, "Soma das questões", fmtN(H.valor) + " pontos (valor do cabeçalho)", fmtN(soma) + " pontos", "");
@@ -358,6 +402,14 @@ function analyze(fileName, pdf, rules, override){
     if(obj.length) add(G, badAlt.length ? ER : OK, "Alternativas das objetivas", "Sempre 5: A) a E), nem mais nem menos", badAlt.length ? badAlt.map(q => "Q" + q.n + ": " + (q.alts || "nenhuma")).join(" · ") : "Todas com A–E", "");
     /* gabarito */
     add(G, Q.key.length ? ER : OK, "Gabarito (respostas) na prova", "Prova sem gabarito", Q.key.length ? "Encontrado: " + Q.key.join("; ") : "Nenhum gabarito de respostas", Q.key.length ? "A prova não deve conter as respostas corretas. Retire antes de enviar." : (Q.gabarito ? "Há uma grade de respostas em branco (A–E), que não é gabarito." : ""));
+    /* NOVO: espaço para o aluno escrever a resposta das discursivas */
+    if(pdf.layout && dis.length){
+      const esp = espacoResposta(pdf.layout, inicioPaginas(pdf.pages), dis.map(q => ({n:q.n, ini:q.ini, fim:q.fim})));
+      const pouco = esp.filter(e => e.espaco != null && e.linhas < 3 && e.espaco < ESPACO_MINIMO_RESPOSTA);
+      add(G, pouco.length ? WA : OK, "Espaço para resposta", "Linhas ou espaço para o aluno escrever cada discursiva",
+        pouco.length ? pouco.map(e => "Q" + String(e.n).padStart(2, "0") + ": cerca de " + fmtN(Math.max(0, Math.round(e.espaco / 2.835) / 10)) + " cm livres").join(" · ") : "Há espaço nas discursivas",
+        pouco.length ? "Na impressão, o aluno pode não ter onde escrever a resposta. Inclua linhas ou espaço em branco." : "");
+    }
     add(G, IN, "Revisão manual", "Contextualização e modelos variados", "Não verificável automaticamente", "Leia os enunciados: cada questão deve ter contextualização, com tipos diferentes de formulação.");
   }
 
@@ -379,16 +431,32 @@ function analyze(fileName, pdf, rules, override){
     if(!/^[A-Za-z]$/.test(parts[2].trim())) bad.push("modelo");
     if(R && tokens(parts[3]) !== tokens(R.prof)) bad.push("professor");
     if(turnoLt && parts[4].trim().toUpperCase() !== turnoLt) bad.push("turno");
-    add("Arquivo", bad.length ? ER : OK, "Nome do arquivo", "TURMA – CÓDIGO – MODELO – PROFESSOR – TURNO", base, bad.length ? "Divergente em: " + bad.join(", ") : "");
-  } else add("Arquivo", WA, "Nome do arquivo", "TURMA – CÓDIGO – MODELO – PROFESSOR – TURNO", base, "Não segue o modelo de 5 partes separadas por “ – ”. Renomeie antes de enviar.");
+    /* REGRA dez/2026: nome do arquivo é AVISO, com o nome correto sugerido. */
+    add("Arquivo", bad.length ? WA : OK, "Nome do arquivo", "TURMA – CÓDIGO – MODELO – PROFESSOR – TURNO", base, bad.length ? "Divergente em: " + bad.join(", ") + "." + (sug ? " Sugestão: " + sug + ".pdf" : "") : "");
+  } else add("Arquivo", WA, "Nome do arquivo", "TURMA – CÓDIGO – MODELO – PROFESSOR – TURNO", base, "Não segue o modelo de 5 partes separadas por “ – ”." + (sug ? " Sugestão: " + sug + ".pdf" : ""));
 
   return {fileName, H, Q, checks, row, sug, M, tipo};
 }
 
 /* ---------- interface ---------- */
-const PDFS = [];  // {file, pdf|null, error, override, reg}
+const PDFS = [];  // {file, pdf|null, error, override, reg, corrigir:Set}
 const resEl = document.getElementById("results");
 const LAB = {ok:"OK", er:"ERRO", wa:"AVISO", in:"INFO"};
+
+/* ---------- avisos no estilo do corretor do Word ----------
+   Cada aviso pede uma decisão: "Manter assim" (ignora e vai para o próximo) ou "Vou corrigir".
+   Avisos mantidos valem também para os próximos envios desta página (mesmo item e mesmo conteúdo). */
+const MANTIDOS = new Set();
+const chaveAviso = c => c.item + "|" + c.encontrado;
+function situacao(p){
+  const conta = c => c.item !== ITEM_NDE;
+  const erros = p.A.checks.filter(c => c.nivel === "er" && conta(c));
+  const avisos = p.A.checks.filter(c => c.nivel === "wa" && conta(c));
+  const mantidos = avisos.filter(c => MANTIDOS.has(chaveAviso(c)));
+  const pendentes = avisos.filter(c => !MANTIDOS.has(chaveAviso(c)));          // continuam no relatório
+  const abertos = pendentes.filter(c => !p.corrigir.has(chaveAviso(c)));      // ainda sem decisão
+  return {erros, avisos, mantidos, pendentes, abertos, semPendencias: !erros.length && !pendentes.length};
+}
 
 /* ---------- registro da conferência (RPC registrar_conferencia) ---------- */
 const ERROS_RPC = {
@@ -403,16 +471,19 @@ function isoData(br){
   const d = new Date(+m[3], +m[2] - 1, +m[1]);
   return d.getMonth() === +m[2] - 1 && d.getDate() === +m[1] ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
-function registrar(p){
-  const A = p.A;
+/* Registra quando há erro (a prova vai voltar de qualquer jeito) ou quando todos os avisos foram decididos. */
+function talvezRegistrar(p){
+  if(p.reg) return;
+  const A = p.A, s = situacao(p);
+  if(s.abertos.length && !s.erros.length) return;           // ainda revisando avisos
   if(!A.row){ p.reg = {estado:"nao", msg:"Conferência não registrada: a turma/disciplina do cabeçalho não foi encontrada no semestre ativo."}; return; }
-  const {erros, avisos} = contarPendencias(A.checks);
   const payload = {
     turma: A.row.turma, cod_disciplina: A.row.cod || A.row.id, disciplina: A.row.disc, professor: A.row.prof,
     tipo_avaliacao: A.tipo ? A.tipo.key : "", data_aplicacao: isoData(A.H.data),
     /* modelo da prova (A, B…): cada modelo tem as próprias tentativas; em branco conta como A */
     modelo: ((A.H.modelo || "").trim().match(/^[A-Za-z]$/) || ["A"])[0].toUpperCase(),
-    qtd_erros: erros, qtd_avisos: avisos, categorias_erro: categoriasDe(A.checks)
+    qtd_erros: s.erros.length, qtd_avisos: s.pendentes.length,
+    categorias_erro: codigosDe(s.erros), avisos_ignorados: codigosDe(s.mantidos)
   };
   p.reg = {estado:"enviando"};
   sb.rpc("registrar_conferencia", {payload}).then(({data, error}) => {
@@ -424,10 +495,18 @@ function registrar(p){
   });
 }
 function regHtml(reg){
-  if(!reg) return "";
+  if(!reg) return `<span class="pill wa">Revisando avisos</span>`;
   if(reg.estado === "enviando") return `<span class="pill in">Registrando…</span>`;
   if(reg.estado === "ok") return `<span class="pill in">Tentativa ${reg.tentativa}</span><span class="pill in">Protocolo ${esc(reg.protocolo)}</span>`;
   return `<span class="pill wa">Não registrada</span>`;
+}
+function revisaoHtml(p, idx, s){
+  if(p.reg || !s.abertos.length || s.erros.length) return "";
+  const c = s.abertos[0], n = s.avisos.length - s.abertos.length + 1;
+  return `<div class="revisao"><div class="rv-t">Aviso ${n} de ${s.avisos.length}: <b>${esc(c.item)}</b></div>
+    <div>Encontrado: ${esc(c.encontrado)}</div>${c.esperado && c.esperado !== "—" ? `<div class="d">Esperado: ${esc(c.esperado)}</div>` : ""}${c.detalhe ? `<div class="d">${esc(c.detalhe)}</div>` : ""}
+    <p class="rv-p">É para deixar assim?</p>
+    <div class="tools"><button class="pri" data-manter="${idx}" data-k="${esc(chaveAviso(c))}">Manter assim e ir para o próximo</button><button data-corrigir="${idx}" data-k="${esc(chaveAviso(c))}">Vou corrigir</button></div></div>`;
 }
 
 function render(){
@@ -443,12 +522,16 @@ function render(){
     if(!p.pdf){ box.innerHTML = `<summary><span class="pill in">Lendo…</span><span class="fn">${esc(p.file.name)}</span></summary>`; resEl.appendChild(box); return; }
     const A = analyze(p.file.name, p.pdf, rules, p.override);
     p.A = A;
-    if(!p.reg) registrar(p);
-    const n = lvl => A.checks.filter(c => c.nivel === lvl).length;
-    const ne = n("er"), nw = n("wa");
-    box.innerHTML = `<summary><span class="pill ${ne ? "er" : "ok"}">${ne ? ne + " erro" + (ne > 1 ? "s" : "") : "Sem erros"}</span>${nw ? `<span class="pill wa">${nw} aviso${nw > 1 ? "s" : ""}</span>` : ""}${regHtml(p.reg)}<span class="fn">${esc(p.file.name)}</span></summary>
-      <div class="banner ${ne ? "er" : "ok"}">${ne ? "Voltaria ao professor: há " + ne + " discrepância" + (ne > 1 ? "s" : "") + " com o padrão." : (nw ? "Sem erros, com pontos de atenção." : "Sem pendências · Aplicação: " + esc(A.H.data || "data não informada"))}</div>
-      <div class="body" id="body${idx}"></div>`;
+    p.corrigir = p.corrigir || new Set();
+    talvezRegistrar(p);
+    const s = situacao(p);
+    const ne = s.erros.length, nw = s.pendentes.length, nm = s.mantidos.length;
+    const banner = ne ? `<div class="banner er">Voltaria ao professor: há ${ne} discrepância${ne > 1 ? "s" : ""} com o padrão.</div>`
+      : s.abertos.length ? `<div class="banner wa">Sem erros. Revise ${s.abertos.length === 1 ? "o aviso abaixo" : "os " + s.abertos.length + " avisos abaixo"}: para cada um, diga se é para deixar assim.</div>`
+      : nw ? `<div class="banner wa">Sem erros, com ${nw} aviso${nw > 1 ? "s" : ""} para corrigir.</div>`
+      : `<div class="banner ok">Sem pendências · Aplicação: ${esc(A.H.data || "data não informada")}</div>`;
+    box.innerHTML = `<summary><span class="pill ${ne ? "er" : "ok"}">${ne ? ne + " erro" + (ne > 1 ? "s" : "") : "Sem erros"}</span>${nw ? `<span class="pill wa">${nw} aviso${nw > 1 ? "s" : ""}</span>` : ""}${nm ? `<span class="pill in">${nm} mantido${nm > 1 ? "s" : ""}</span>` : ""}${regHtml(p.reg)}<span class="fn">${esc(p.file.name)}</span></summary>
+      ${banner}<div class="body" id="body${idx}"></div>`;
     resEl.appendChild(box);
     const body = box.querySelector(".body");
     let html = "";
@@ -456,7 +539,11 @@ function render(){
     for(const g of groups){
       html += `<h3>${esc(g)}</h3><table><tr><th style="width:90px">Status</th><th style="width:26%">Item</th><th>Esperado</th><th>Encontrado</th></tr>`;
       for(const c of A.checks.filter(c => c.grupo === g)){
-        html += `<tr><td><span class="pill ${c.nivel}">${LAB[c.nivel]}</span></td><td class="k">${esc(c.item)}</td><td>${esc(c.esperado)}</td><td>${esc(c.encontrado)}${c.detalhe ? `<div class="d">${esc(c.detalhe)}</div>` : ""}</td></tr>`;
+        const mant = c.nivel === "wa" && MANTIDOS.has(chaveAviso(c));
+        const acao = c.nivel !== "wa" || p.reg ? (mant ? `<div class="d">Mantido pelo professor.</div>` : "")
+          : mant ? `<div class="d">Mantido assim. <button class="mini" data-desfazer="${idx}" data-k="${esc(chaveAviso(c))}">Desfazer</button></div>`
+          : `<div class="d"><button class="mini" data-manter="${idx}" data-k="${esc(chaveAviso(c))}">Manter assim</button></div>`;
+        html += `<tr${mant ? ' class="mantido"' : ""}><td><span class="pill ${mant ? "in" : c.nivel}">${mant ? "MANTIDO" : LAB[c.nivel]}</span></td><td class="k">${esc(c.item)}</td><td>${esc(c.esperado)}</td><td>${esc(c.encontrado)}${c.detalhe ? `<div class="d">${esc(c.detalhe)}</div>` : ""}${acao}</td></tr>`;
       }
       html += "</table>";
     }
@@ -466,21 +553,27 @@ function render(){
     }
     if(A.sug) html += `<h3>Nome sugerido para o arquivo</h3><code class="name">${esc(A.sug)}.pdf</code><p class="note">Modelo “${esc(A.sug.split(" – ")[2])}” assumido quando o campo está em branco; troque pela letra correta. A barra “/” da turma vira “-” porque não é aceita em nomes de arquivo.</p>`;
     const r = p.reg || {};
-    const regLinha = r.estado === "ok" ? `<span class="note">Tentativa ${r.tentativa} · Protocolo <b>${esc(r.protocolo)}</b></span>` : (r.msg ? `<span class="note err">${esc(r.msg)}</span>` : "");
-    const espera = r.estado === "enviando" ? " disabled" : "";
+    const regLinha = r.estado === "ok" ? `<span class="note">Tentativa ${r.tentativa} · Protocolo <b>${esc(r.protocolo)}</b></span>`
+      : r.msg ? `<span class="note err">${esc(r.msg)}</span>`
+      : !p.reg ? `<span class="note">O relatório fica disponível depois que você revisar os avisos.</span>` : "";
+    const espera = !p.reg || r.estado === "enviando" ? " disabled" : "";
     const tools = `<div class="tools"><button class="pri" data-copy="${idx}"${espera}>Copiar relatório</button><button data-dl="${idx}"${espera}>Baixar relatório (.txt)</button>${regLinha}<span class="note" id="cp${idx}"></span></div>`;
-    body.innerHTML = (!ne && !nw) ? tools + `<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mut)">Ver conferência completa</summary>${html}</details>` : html + tools;
+    const rev = revisaoHtml(p, idx, s);
+    body.innerHTML = rev + ((s.semPendencias && p.reg) ? tools + `<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mut)">Ver conferência completa</summary>${html}</details>` : html + tools);
   });
+  resEl.querySelectorAll("[data-manter]").forEach(b => b.onclick = e => { e.preventDefault(); MANTIDOS.add(b.dataset.k); PDFS[+b.dataset.manter].open = true; render(); });
+  resEl.querySelectorAll("[data-desfazer]").forEach(b => b.onclick = e => { e.preventDefault(); MANTIDOS.delete(b.dataset.k); PDFS[+b.dataset.desfazer].open = true; render(); });
+  resEl.querySelectorAll("[data-corrigir]").forEach(b => b.onclick = e => { e.preventDefault(); PDFS[+b.dataset.corrigir].corrigir.add(b.dataset.k); PDFS[+b.dataset.corrigir].open = true; render(); });
   resEl.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copyReport(+b.dataset.copy));
   resEl.querySelectorAll("[data-dl]").forEach(b => b.onclick = () => downloadReport(+b.dataset.dl));
   resEl.querySelectorAll("details.res").forEach((d, i) => d.addEventListener("toggle", () => { if(PDFS[i]) PDFS[i].open = d.open; }));
 }
-function reportText(A, reg){
+function reportText(p){
+  const A = p.A, reg = p.reg, s = situacao(p);
   const prot = PROTOCOLO_NO_RELATORIO && reg && reg.estado === "ok" ? "Protocolo: " + reg.protocolo : null;
-  if(!A.checks.some(c => c.item !== ITEM_NDE && (c.nivel === "er" || c.nivel === "wa")))
-    return ["Sem pendências", "Aplicação: " + (A.H.data || "data não informada"), prot].filter(Boolean).join("\n");
+  if(s.semPendencias) return ["Sem pendências", "Aplicação: " + (A.H.data || "data não informada"), prot].filter(Boolean).join("\n");
   const L = ["RELATÓRIO DE CONFERÊNCIA — " + A.fileName, ""];
-  const bad = A.checks.filter(c => c.nivel === "er"), warn = A.checks.filter(c => c.nivel === "wa");
+  const bad = s.erros, warn = s.pendentes;
   L.push(bad.length ? "DISCREPÂNCIAS (" + bad.length + "):" : "Nenhuma discrepância encontrada.");
   bad.forEach(c => L.push("- " + c.item + ": esperado " + c.esperado + " | encontrado " + c.encontrado + (c.detalhe ? " (" + c.detalhe + ")" : "")));
   if(warn.length){ L.push("", "AVISOS:"); warn.forEach(c => L.push("- " + c.item + ": " + c.encontrado + (c.detalhe ? " (" + c.detalhe + ")" : ""))); }
@@ -489,7 +582,7 @@ function reportText(A, reg){
   return L.join("\n");
 }
 async function copyReport(i){
-  const t = reportText(PDFS[i].A, PDFS[i].reg), note = document.getElementById("cp" + i);
+  const t = reportText(PDFS[i]), note = document.getElementById("cp" + i);
   try{ await navigator.clipboard.writeText(t); note.textContent = "Copiado."; }
   catch(e){ note.innerHTML = `<textarea readonly rows="8" style="width:100%">${esc(t)}</textarea>`; note.querySelector("textarea").select(); }
 }
@@ -497,7 +590,7 @@ function downloadReport(i){
   const p = PDFS[i], note = document.getElementById("cp" + i);
   try{
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([reportText(p.A, p.reg)], {type:"text/plain;charset=utf-8"}));
+    a.href = URL.createObjectURL(new Blob([reportText(p)], {type:"text/plain;charset=utf-8"}));
     a.download = "Relatorio_" + p.file.name.replace(/\.pdf$/i, "").replace(/[^\w.-]+/g, "_") + ".txt";
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     note.textContent = "Relatório baixado.";
@@ -511,7 +604,7 @@ function carregarSemestre(){
   if(!semestrePronto) semestrePronto = sb.rpc("buscar_turma", {codigo_turma:""}).then(({data, error}) => {
     if(error) throw new Error(error.message);
     if(!data.semestre){ initPacote(null); return; }
-    initPacote({semestre:data.semestre.rotulo, validade:data.semestre.validade || "", cal:data.semestre.calendario || null, rows:[]});
+    initPacote({semestre:data.semestre.rotulo, validade:data.semestre.validade || "", cal:data.semestre.calendario || null, campus:data.semestre.campus || "", rows:[]});
   }).catch(e => { semestrePronto = null; throw e; });
   return semestrePronto;
 }
@@ -541,7 +634,7 @@ async function addPdfs(files){
       try{
         await carregarSemestre();
         const H = parseHeader(pdf.text);
-        await garantirTurmas([H.turma, H.discCod]);
+        await garantirTurmas([H.turma, H.discCod, ...separarCodigos(H.turmaRaw), ...separarCodigos(H.discCodRaw)]);
         item.pdf = pdf;
       }catch(e){ item.error = "Não consegui buscar os dados da turma (verifique a internet e envie o PDF de novo). Detalhe: " + e.message; }
     }
@@ -565,6 +658,7 @@ function initPacote(pac){
   }
   SHEET = {rows:PACOTE.rows, name:"online"};
   CAL = PACOTE.cal || null;
+  document.getElementById("rCampus").value = PACOTE.campus || "";   /* campus esperado, definido pela coordenação */
   const [a, m, d] = (PACOTE.validade || "").split("-");
   const expirou = PACOTE.validade && new Date() > new Date(+a, +m - 1, +d, 23, 59, 59);
   document.getElementById("pacoteBanner").innerHTML = `<p><span class="pill ${expirou ? "er" : "ok"}">Semestre ${esc(PACOTE.semestre)}</span>${PACOTE.validade ? ` <span class="note">válido até ${d}/${m}/${a}</span>` : ""}</p>` + (expirou ? `<p class="err"><b>Esta versão venceu.</b> Avise a coordenação para atualizar o semestre.</p>` : "");
@@ -575,4 +669,4 @@ carregarSemestre().catch(e => {
 });
 wireDrop("dropP", "fileP", fs => addPdfs(fs));
 document.getElementById("rules").addEventListener("input", () => render());
-window.__test = {setCal:c=>{CAL=c},parseHeader, parseQuestions, analyze, readPdf, getRules, setSheet:s=>{SHEET=s}, reportText, PDFS};
+window.__test = {setCal:c=>{CAL=c},parseHeader, parseQuestions, analyze, readPdf, getRules, setSheet:s=>{SHEET=s}, reportText, PDFS, situacao, MANTIDOS};

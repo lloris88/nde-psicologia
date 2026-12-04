@@ -51,3 +51,10 @@ code.name{background:var(--inbg);padding:3px 7px;border-radius:6px;font-size:13p
 .rodape{margin-top:40px;text-align:center;font-size:12px}
 .rodape a{color:var(--mut)}
 .res>summary .pill.in{font-weight:500}
+
+.banner.wa{background:var(--wabg);color:var(--wa)}
+.revisao{border:2px solid var(--wa);background:var(--wabg);border-radius:10px;padding:12px 14px;margin:14px 0 6px}
+.revisao .rv-t{font-size:15px;margin-bottom:4px}
+.revisao .rv-p{font-weight:600;margin:10px 0 0}
+button.mini{font-size:12px;padding:2px 8px;margin-top:4px}
+tr.mantido td{opacity:.7}

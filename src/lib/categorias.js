@@ -29,7 +29,12 @@ export const CATEGORIAS = {
   "Alternativas repetidas": ["alternativas_repetidas", "Alternativas repetidas"],
   "Alternativas das objetivas": ["alternativas_a_e", "Alternativas fora de A–E"],
   "Gabarito (respostas) na prova": ["gabarito_na_prova", "Gabarito na prova"],
-  "Nome do arquivo": ["nome_arquivo", "Nome do arquivo"]
+  "Nome do arquivo": ["nome_arquivo", "Nome do arquivo"],
+  "Logo da instituição": ["logo_azul", "Logo azul (modelo antigo)"],
+  "Espaço para resposta": ["sem_espaco_resposta", "Sem espaço para a resposta"],
+  "Mais de um código de turma": ["varios_codigos_turma", "Mais de um código de turma"],
+  "Mais de um código de disciplina": ["varios_codigos_disciplina", "Mais de um código de disciplina"],
+  "Ordem": ["ordem_questoes", "Objetivas e discursivas intercaladas"]
 };
 export const ROTULO_CATEGORIA = Object.fromEntries(Object.values(CATEGORIAS).map(([c, l]) => [c, l]));
 ROTULO_CATEGORIA.outro = "Outro";
@@ -40,6 +45,10 @@ export function categoriasDe(checks){
   const s = new Set();
   for(const c of checks) if(c.nivel === "er" && conta(c)) s.add((CATEGORIAS[c.item] || ["outro"])[0]);
   return [...s].sort();
+}
+/** Códigos curtos de uma lista de itens (erros, ou avisos mantidos pelo professor). */
+export function codigosDe(lista){
+  return [...new Set(lista.filter(conta).map(c => (CATEGORIAS[c.item] || ["outro"])[0]))].sort();
 }
 export function contarPendencias(checks){
   return {
