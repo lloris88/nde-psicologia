@@ -23,4 +23,6 @@ npm test
 Em `src/conferencia/conferencia.js`, troque `PROTOCOLO_NO_RELATORIO = true` para `false`.
 
 ## Banco
+Uma "prova" (para contar tentativas) = semestre + turma + disciplina + tipo de avaliação + modelo + professor.
+
 As migrations ficam em `supabase/migrations/`. Para recriar o banco do zero, rode os três arquivos em ordem no SQL Editor do Supabase.

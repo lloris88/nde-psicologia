@@ -152,6 +152,7 @@ const COL_CONF = [
   {chave:"disciplina", titulo:"Disciplina"},
   {chave:"cod_disciplina", titulo:"Código"},
   {chave:"tipo_avaliacao", titulo:"Avaliação", fmt:r => TIPO_NOME[r.tipo_avaliacao] || r.tipo_avaliacao},
+  {chave:"modelo", titulo:"Modelo"},
   {chave:"data_aplicacao", titulo:"Aplicação", fmt:r => br(r.data_aplicacao)},
   {chave:"tentativa", titulo:"Tentativa", num:true},
   {chave:"qtd_erros", titulo:"Erros", num:true},
@@ -221,7 +222,7 @@ async function procurarProtocolo(){
   if(!data){ $("resProt").innerHTML = `<p class="err">Nenhuma conferência com o protocolo ${esc(p)}.</p>`; return; }
   const {data:hist} = await sb.from("conferencias").select("*").eq("prova_chave", data.prova_chave).order("tentativa");
   const el = document.createElement("div");
-  $("resProt").innerHTML = `<p class="note">Protocolo <b class="mono">${esc(p)}</b>: ${esc(data.professor)} · ${esc(data.turma)} · ${esc(data.disciplina)} · ${esc(TIPO_NOME[data.tipo_avaliacao] || data.tipo_avaliacao)}. Abaixo, todas as tentativas desta prova:</p>`;
+  $("resProt").innerHTML = `<p class="note">Protocolo <b class="mono">${esc(p)}</b>: ${esc(data.professor)} · ${esc(data.turma)} · ${esc(data.disciplina)} · ${esc(TIPO_NOME[data.tipo_avaliacao] || data.tipo_avaliacao)} · modelo ${esc(data.modelo)}. Abaixo, todas as tentativas desta prova:</p>`;
   $("resProt").appendChild(el);
   tabelaOrdenavel(el, COL_CONF.filter(c => c.chave !== "sel"), hist || [data], {chave:"tentativa"});
 }

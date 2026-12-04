@@ -71,7 +71,7 @@ ok(!r1.erros.includes("Validado pelo NDE"), "NDE marcado não entra nos erros");
 for(const e of ["Valor de cada discursiva", "Soma das questões", "Dia da semana"]) ok(r1.erros.includes(e), "erro detectado: " + e);
 ok(!reqs.some(q => /%PDF|QUEST[ÃA]O/.test(q.body)), "nenhuma requisição enviou o PDF ou o texto da prova");
 const corpos = reqs.filter(q => q.url.includes("registrar_conferencia")).map(q => JSON.parse(q.body).payload);
-ok(corpos.length === 3 && corpos.every(p => Object.keys(p).sort().join() === "categorias_erro,cod_disciplina,data_aplicacao,disciplina,professor,qtd_avisos,qtd_erros,tipo_avaliacao,turma"), "registro envia só os campos previstos");
+ok(corpos.length === 3 && corpos.every(p => Object.keys(p).sort().join() === "categorias_erro,cod_disciplina,data_aplicacao,disciplina,modelo,professor,qtd_avisos,qtd_erros,tipo_avaliacao,turma"), "registro envia só os campos previstos");
 // download do relatório
 await prof.locator("details.res").nth(1).locator("summary").first().click();
 const [dl] = await Promise.all([prof.waitForEvent("download"), prof.click('[data-dl="1"]')]);

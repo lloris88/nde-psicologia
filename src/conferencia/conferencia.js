@@ -408,6 +408,8 @@ function registrar(p){
   const payload = {
     turma: A.row.turma, cod_disciplina: A.row.cod || A.row.id, disciplina: A.row.disc, professor: A.row.prof,
     tipo_avaliacao: A.tipo ? A.tipo.key : "", data_aplicacao: isoData(A.H.data),
+    /* modelo da prova (A, B…): cada modelo tem as próprias tentativas; em branco conta como A */
+    modelo: ((A.H.modelo || "").trim().match(/^[A-Za-z]$/) || ["A"])[0].toUpperCase(),
     qtd_erros: erros, qtd_avisos: avisos, categorias_erro: categoriasDe(A.checks)
   };
   p.reg = {estado:"enviando"};
