@@ -296,7 +296,9 @@ function analyze(fileName, pdf, rules, override){
   if(!H.tipos.length) add("Cabeçalho", WA, "Tipo de avaliação", "Uma opção marcada", "Caixas não encontradas", "Não identifiquei a linha Teste / N1 / N2 / 2ª Ch. / Exame Final.");
   else if(marcados.length !== 1) add("Cabeçalho", WA, "Tipo de avaliação", "Exatamente uma opção marcada", marcados.length ? marcados.map(b => b.text).join(" + ") : "Nenhuma marcada", "Marque N1, N2, 2ª chamada ou Exame Final. Sem isso, o valor e a data não são conferidos pelo tipo da prova.");
   else {
-    tipo = TIPOS.find(t => t.key === nk(marcados[0].text)) || null;
+    /* AV1 = N1 e AV2 = N2 (também na 2ª chamada: "2ª Ch. AV1"). */
+    const chaveTipo = nk(marcados[0].text).replace(/AV(?=[12]$)/, "N");
+    tipo = TIPOS.find(t => t.key === chaveTipo) || null;
     add("Cabeçalho", tipo ? OK : WA, "Tipo de avaliação", "Uma opção marcada", marcados[0].text, tipo ? (marcados[0].pintada ? "Caixa pintada (identificada pela imagem da prova)." : "") : "Tipo não reconhecido; regras de formato e valor não foram aplicadas.");
   }
 
