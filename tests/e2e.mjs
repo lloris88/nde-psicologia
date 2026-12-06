@@ -8,7 +8,7 @@ try { ({chromium} = require("playwright")); }
 catch { ({chromium} = require(execSync("npm root -g").toString().trim() + "/playwright")); }
 import fs from "node:fs";
 
-const BASE = process.env.BASE_URL || "http://localhost:4173/conferencia-provas/";
+const BASE = process.env.BASE_URL || "http://localhost:4173/nde-psicologia/";
 const info = JSON.parse(fs.readFileSync("tests/dados/info.json", "utf8"));
 import { nomeProprio } from "../src/lib/controle.js";
 info.prof_titulo = nomeProprio(info.prof); info.disc_titulo = nomeProprio(info.disc);
