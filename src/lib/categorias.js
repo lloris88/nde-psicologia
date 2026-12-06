@@ -19,6 +19,7 @@ export const CATEGORIAS = {
   "Valor da avaliação": ["valor_avaliacao", "Valor da avaliação"],
   "Modelo de prova": ["cab_modelo", "Modelo de prova"],
   "Quantidade de cópias": ["cab_copias", "Quantidade de cópias"],
+  "Modelo diferente de A": ["modelo_nao_a", "Modelo diferente de A"],
   "Questões": ["sem_questoes", "Questões não encontradas"],
   "Questões objetivas": ["qtd_objetivas", "Número de objetivas"],
   "Questões discursivas": ["qtd_discursivas", "Número de discursivas"],

@@ -334,6 +334,12 @@ function analyze(fileName, pdf, rules, override){
   if(checks[checks.length - 1].nivel === ER) checks[checks.length - 1].detalhe = "Informe a letra do modelo (A, B…). Ela entra no nome do arquivo.";
   campo("Quantidade de cópias", H.copias, null, null);
   if(checks[checks.length - 1].nivel === ER) checks[checks.length - 1].nivel = WA;
+  /* Modelo B, C…: aviso para confirmar que há mesmo mais de um modelo e dividir as cópias. */
+  const letraModelo = ((H.modelo || "").trim().match(/^[A-Za-z]$/) || [""])[0].toUpperCase();
+  if(letraModelo && letraModelo !== "A")
+    add("Cabeçalho", WA, "Modelo diferente de A", "Modelo A", "Modelo " + letraModelo + ((H.copias || "").trim() ? " · " + H.copias.trim() + " cópias" : ""),
+      "Você está enviando o modelo " + letraModelo + ", e não o modelo A! Confirme se esta turma vai ter mesmo mais de um modelo de prova. " +
+      "Atenção à quantidade de cópias: divida o número de alunos da turma entre os modelos. Por exemplo, numa turma de 80 alunos com modelos A e B, são 40 cópias de cada modelo (e não 80 de cada).");
 
   /* Validação do NDE: preenchida pela coordenação; marcada ou não, não é pendência. */
   /* "Validado pelo NDE" é preenchido pela coordenação: marcado ou não, não é pendência */
