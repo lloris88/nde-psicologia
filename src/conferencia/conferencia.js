@@ -138,8 +138,23 @@ function parseHeader(text){
 /* ---------- questões ---------- */
 function parseQuestions(text){
   const t = text.replace(/\r/g, "");
-  const any = [...t.matchAll(/QUEST[ÃA]O\s*(\d{1,3})/gi)];
-  const gab = t.search(/GABARITO/i);
+  let any = [...t.matchAll(/QUEST[ÃA]O\s*(\d{1,3})/gi)];
+  /* AJUSTE (dez/2026): questões numeradas só com o número no início da linha, ex.: "1 – Num almoço…".
+     Usado quando quase não há "QUESTÃO n". Segue a sequência 1, 2, 3… e ignora linhas curtas
+     (itens de listas dentro das questões, como "1 - Cognitiva" numa coluna de associação). */
+  if(any.length < 3){
+    const linhas = [...t.matchAll(/(?:^|\n)[ \t]*(\d{1,2})[ \t]*[–—.)-][ \t]+([^\n]*)/g)];
+    const seq = []; let want = 1;
+    for(const l of linhas){
+      if(+l[1] === want && l[2].trim().length >= 30){
+        const ini = l.index + l[0].search(/\d/);
+        seq.push(Object.assign([l[0], l[1]], {index: ini})); want++;
+      }
+    }
+    if(seq.length >= 3) any = seq;
+  }
+  /* "GABARITO" como título (maiúsculas ou início de linha); "assinaladas no gabarito ao lado" não conta. */
+  const gab = t.search(/GABARITO|(?:^|\n)[ \t]*Gabarito\b/);
   const qs = [];
   const dm = /valor\s*[-–:]?\s*(\d+(?:[.,]\d+)?)\s*pontos?\s*cada/i.exec(t);
   const defPts = dm ? parseFloat(dm[1].replace(",", ".")) : null;
@@ -149,6 +164,8 @@ function parseQuestions(text){
     const seg = t.slice(m.index, end);
     const head = seg.slice(0, 80).replace(/\s+/g, " ");
     let pm = /\(\s*(\d+(?:[.,]\d+)?)\s*(?:pontos?|pts?\.?)\s*\)/i.exec(head);
+    /* valor no meio do enunciado, ex.: "… definida como (2,25 pontos):" */
+    if(!pm) pm = /\(\s*(\d+(?:[.,]\d+)?)\s*(?:pontos?|pts?\.?)\s*\)/i.exec(seg) || /(?:^|[\s(])(\d+(?:[.,]\d+)?)\s*pontos?\s*\)/i.exec(seg);
     if(!pm) pm = /^QUEST[ÃA]O\s*\d+\s*[–—:-]\s*(?:valor\s*[:–—-]?\s*)?(\d+(?:[.,]\d+)?)(?!\d)/i.exec(head);
     if(!pm) pm = /^QUEST[ÃA]O\s*\d+\s*[–—:-]?\s*valor\s*[:–—-]?\s*(\d+(?:[.,]\d+)?)/i.exec(head);
     const clean = seg.replace(/C[ÓO]DIGO DA DISCIPLINA[^\n]*?P[áa]gina\s*\d+/gi, " ").replace(/_{3,}/g, " ");
@@ -169,7 +186,7 @@ function parseQuestions(text){
     for(const a of clean.matchAll(usarMin ? /(?:^|[\s\n])\(?([a-e])\s*\)(?=\s)/g : /(?:^|[\s\n])\(?([A-E])\s*\)(?=\s)/g)){
       if(a[1].toUpperCase() === "ABCDE"[want]){ picks.push({i:a.index + a[0].search(/\(?[A-Ea-e]/), e:a.index + a[0].length}); want++; }
     }
-    const hd = /^\s*QUEST[ÃA]O\s*\d+\s*(?:\([^)]*\))?\s*[–—-]?/i.exec(clean);
+    const hd = /^\s*(?:QUEST[ÃA]O\s*\d+\s*(?:\([^)]*\))?\s*[–—-]?|\d{1,2}[ \t]*[–—.)-])/i.exec(clean);
     const stem = clean.slice(hd ? hd[0].length : 0, picks.length ? picks[0].i : clean.length);
     const altTxt = picks.map((p, k) => clean.slice(p.e, k + 1 < picks.length ? picks[k + 1].i : clean.length).trim());
     const letters = (usarMin ? min : mai).map(a => a[1].toUpperCase());  /* idem: "(A)" ou "A)" */
@@ -192,7 +209,7 @@ function parseQuestions(text){
     for(const q of qs) if(q.pontos == null && ids.includes(q.n)){ q.pontos = v; q.herdado = true; }
   }
   const noGrid = t.replace(/Q\s*\d+\s+A\s+B\s+C\s+D\s+E/g, " ");
-  const gabTail = gab >= 0 ? noGrid.slice(noGrid.search(/GABARITO/i)) : "";
+  const gabTail = gab >= 0 ? noGrid.slice(noGrid.search(/GABARITO|(?:^|\n)[ \t]*Gabarito\b/)) : "";
   const key = [];
   if(/(?:^|\n)\s*Q?\s*\d{1,2}\s*[-–:.)=]\s*[A-E]\b|\bQ\s*\d{1,2}\s+[A-E]\b/.test(gabTail.slice(0, 900))) key.push("lista de respostas após “Gabarito”");
   const m1 = /gabarito[ \t]*(?:oficial|comentado)?[ \t]*[:–-][ \t]*[A-E]\b(?![ \t]*\))/i.exec(t) || /(?:resposta|alternativa)[ \t]+correta[ \t]*[:–-][ \t]*[A-E]\b(?![ \t]*\))/i.exec(t) || /\bresp(?:osta)?\.?[ \t]*[:–][ \t]*[A-E](?![ \t]*\))(?![A-Za-zÀ-ú])/i.exec(t);
