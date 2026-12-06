@@ -413,17 +413,25 @@ function analyze(fileName, pdf, rules, override){
   const G = "Estrutura da prova";
   if(!Q.qs.length) add(G, ER, "Questões", "Questões numeradas", "Nenhuma encontrada", "Não achei o padrão “QUESTÃO 01 (4,0 pontos)”.");
   else {
+    /* REGRA dez/2026 — 2ª chamada: o padrão é só discursivas (5). O formato 8 + 2 só vale com entrada
+       tardia do aluno: nesse caso o site PERGUNTA ao professor (aviso com Sim/Não). Outro formato é erro. */
     const seg = tipo && ["2CHN1","2CHN2"].includes(tipo.key);
-    let eObj = rules.obj, eDis = rules.dis, formato = "8 objetivas + 2 discursivas";
-    if(seg){
-      if(Q.tardia){ formato = "chegada tardia: " + eObj + " objetivas + " + eDis + " discursivas"; }
-      else { eObj = 0; eDis = rules.seg; formato = eDis + " discursivas (sem “chegada tardia”)"; }
-      add(G, IN, "Chegada tardia", "Expressão presente → " + rules.obj + " obj. + " + rules.dis + " disc.; ausente → " + rules.seg + " disc.", Q.tardia ? "Expressão encontrada" : "Expressão não encontrada", "Formato aplicado: " + formato + ".");
-    }
+    let eObj = rules.obj, eDis = rules.dis;
     if(tipo && !exigeFmt) add(G, IN, "Formato das questões", "—", "Não exigido para " + tipo.label, "Altere em “Regras de conferência” se necessário.");
+    if((exigeFmt || !tipo) && seg && obj.length === rules.obj && dis.length === rules.dis){
+      const c = {grupo:G, nivel:WA, item:"Formato da 2ª chamada", esperado:rules.seg + " discursivas (padrão da 2ª chamada)",
+        encontrado:obj.length + " objetivas + " + dis.length + " discursivas",
+        detalhe:"Professor, a 2ª chamada padrão é formada por " + rules.seg + " questões discursivas. O formato " + rules.obj + " + " + rules.dis + " só ocorre em caso de entrada tardia do aluno.",
+        pergunta:"É esse o caso?", sim:"Sim, é entrada tardia", nao:"Não",
+        seNao:"Reformule a prova de acordo com o padrão determinado pela coordenação: a 2ª chamada é formada por " + rules.seg + " questões discursivas."};
+      checks.push(c);
+    } else if(exigeFmt || !tipo){
+      if(seg){ eObj = 0; eDis = rules.seg; }
+      const esp = (n, alt) => String(n) + (seg ? " (ou " + alt + ", só com entrada tardia)" : "");
+      add(G, obj.length === eObj ? OK : ER, "Questões objetivas", esp(eObj, rules.obj), String(obj.length), "");
+      add(G, dis.length === eDis ? OK : ER, "Questões discursivas", esp(eDis, rules.dis), String(dis.length), "");
+    }
     if(exigeFmt || !tipo){
-      add(G, obj.length === eObj ? OK : ER, "Questões objetivas", String(eObj), String(obj.length), "");
-      add(G, dis.length === eDis ? OK : ER, "Questões discursivas", String(eDis), String(dis.length), "");
       const fracas = dis.filter(q => q.pontos != null && q.pontos < rules.min);
       const semVal = dis.filter(q => q.pontos == null);
       add(G, fracas.length ? ER : (semVal.length || !dis.length ? IN : OK), "Valor de cada discursiva", "≥ " + fmtN(rules.min) + " pontos cada",
@@ -580,6 +588,8 @@ function regHtml(reg){
   return `<span class="pill wa">Não registrada</span>`;
 }
 /* Botão para copiar o nome sugerido do arquivo (sem o ".pdf", que o arquivo já tem). */
+/* Texto do aviso: se o professor respondeu "Não" a uma pergunta, mostra a orientação (seNao). */
+const detalheDe = (p, c) => (c.seNao && p.corrigir && p.corrigir.has(chaveAviso(c))) ? c.seNao : c.detalhe;
 const botaoCopiarNome = nome => nome ? `<div class="copiar-nome"><code class="name">${esc(nome)}</code><button type="button" data-copiar-nome="${esc(nome)}">Copiar nome</button><span class="note">Depois, clique com o botão direito no arquivo → Renomear → cole (Ctrl + V).</span></div>` : "";
 
 function revisaoHtml(p, idx, s){
@@ -587,8 +597,8 @@ function revisaoHtml(p, idx, s){
   const c = s.abertos[0], n = s.avisos.length - s.abertos.length + 1;
   return `<div class="revisao"><div class="rv-t">Aviso ${n} de ${s.avisos.length}: <b>${esc(c.item)}</b></div>
     <div>Encontrado: ${esc(c.encontrado)}</div>${c.esperado && c.esperado !== "—" ? `<div class="d">Esperado: ${esc(c.esperado)}</div>` : ""}${c.detalhe ? `<div class="d">${esc(c.detalhe)}</div>` : ""}${botaoCopiarNome(c.copiar)}
-    <p class="rv-p">É para deixar assim?</p>
-    <div class="tools"><button class="pri" data-manter="${idx}" data-k="${esc(chaveAviso(c))}">Manter assim e ir para o próximo</button><button data-corrigir="${idx}" data-k="${esc(chaveAviso(c))}">Vou corrigir</button></div></div>`;
+    <p class="rv-p">${esc(c.pergunta || "É para deixar assim?")}</p>
+    <div class="tools"><button class="pri" data-manter="${idx}" data-k="${esc(chaveAviso(c))}">${esc(c.sim || "Manter assim e ir para o próximo")}</button><button data-corrigir="${idx}" data-k="${esc(chaveAviso(c))}">${esc(c.nao || "Vou corrigir")}</button></div></div>`;
 }
 
 function render(){
@@ -610,6 +620,7 @@ function render(){
     const ne = s.erros.length, nw = s.pendentes.length, nm = s.mantidos.length;
     const banner = ne ? `<div class="banner er">Voltaria ao professor: há ${ne} discrepância${ne > 1 ? "s" : ""} com o padrão.</div>`
       : s.abertos.length ? `<div class="banner wa">Sem erros. Revise ${s.abertos.length === 1 ? "o aviso abaixo" : "os " + s.abertos.length + " avisos abaixo"}: para cada um, diga se é para deixar assim.</div>`
+      : s.pendentes.some(c => c.seNao && p.corrigir.has(chaveAviso(c))) ? `<div class="banner er">${esc(s.pendentes.find(c => c.seNao && p.corrigir.has(chaveAviso(c))).seNao)}</div>`
       : nw ? `<div class="banner wa">Sem erros, com ${nw} aviso${nw > 1 ? "s" : ""} para corrigir.</div>`
       : `<div class="banner ok">Sem pendências · Aplicação: ${esc(A.H.data || "data não informada")}</div>`;
     box.innerHTML = `<summary><span class="pill ${ne ? "er" : "ok"}">${ne ? ne + " erro" + (ne > 1 ? "s" : "") : "Sem erros"}</span>${nw ? `<span class="pill wa">${nw} aviso${nw > 1 ? "s" : ""}</span>` : ""}${nm ? `<span class="pill in">${nm} mantido${nm > 1 ? "s" : ""}</span>` : ""}${regHtml(p.reg)}<span class="fn">${esc(p.file.name)}</span></summary>
@@ -624,8 +635,8 @@ function render(){
         const mant = c.nivel === "wa" && MANTIDOS.has(chaveAviso(c));
         const acao = c.nivel !== "wa" || p.reg ? (mant ? `<div class="d">Mantido pelo professor.</div>` : "")
           : mant ? `<div class="d">Mantido assim. <button class="mini" data-desfazer="${idx}" data-k="${esc(chaveAviso(c))}">Desfazer</button></div>`
-          : `<div class="d"><button class="mini" data-manter="${idx}" data-k="${esc(chaveAviso(c))}">Manter assim</button></div>`;
-        html += `<tr${mant ? ' class="mantido"' : ""}><td><span class="pill ${mant ? "in" : c.nivel}">${mant ? "MANTIDO" : LAB[c.nivel]}</span></td><td class="k">${esc(c.item)}</td><td>${esc(c.esperado)}</td><td>${esc(c.encontrado)}${c.detalhe ? `<div class="d">${esc(c.detalhe)}</div>` : ""}${acao}</td></tr>`;
+          : `<div class="d"><button class="mini" data-manter="${idx}" data-k="${esc(chaveAviso(c))}">${esc(c.sim || "Manter assim")}</button></div>`;
+        html += `<tr${mant ? ' class="mantido"' : ""}><td><span class="pill ${mant ? "in" : c.nivel}">${mant ? "MANTIDO" : LAB[c.nivel]}</span></td><td class="k">${esc(c.item)}</td><td>${esc(c.esperado)}</td><td>${esc(c.encontrado)}${detalheDe(p, c) ? `<div class="d">${esc(detalheDe(p, c))}</div>` : ""}${acao}</td></tr>`;
       }
       html += "</table>";
     }
@@ -670,7 +681,7 @@ function reportText(p){
   const bad = s.erros, warn = s.pendentes;
   L.push(bad.length ? "DISCREPÂNCIAS (" + bad.length + "):" : "Nenhuma discrepância encontrada.");
   bad.forEach(c => L.push("- " + c.item + ": esperado " + c.esperado + " | encontrado " + c.encontrado + (c.detalhe ? " (" + c.detalhe + ")" : "")));
-  if(warn.length){ L.push("", "AVISOS:"); warn.forEach(c => L.push("- " + c.item + ": " + c.encontrado + (c.detalhe ? " (" + c.detalhe + ")" : ""))); }
+  if(warn.length){ L.push("", "AVISOS:"); warn.forEach(c => L.push("- " + c.item + ": " + c.encontrado + (detalheDe(p, c) ? " (" + detalheDe(p, c) + ")" : ""))); }
   if(A.sug) L.push("", "Nome sugerido: " + A.sug + ".pdf");
   if(prot) L.push("", prot);
   return L.join("\n");
@@ -763,4 +774,4 @@ carregarSemestre().catch(e => {
 });
 wireDrop("dropP", "fileP", fs => addPdfs(fs));
 document.getElementById("rules").addEventListener("input", () => render());
-window.__test = {setCal:c=>{CAL=c},parseHeader, parseQuestions, analyze, readPdf, getRules, setSheet:s=>{SHEET=s}, reportText, PDFS, situacao, MANTIDOS};
+window.__test = {setCal:c=>{CAL=c},parseHeader, parseQuestions, analyze, readPdf, getRules, setSheet:s=>{SHEET=s}, reportText, PDFS, situacao, MANTIDOS, render:()=>render()};

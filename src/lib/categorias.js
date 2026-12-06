@@ -23,6 +23,7 @@ export const CATEGORIAS = {
   "Questões": ["sem_questoes", "Questões não encontradas"],
   "Questões objetivas": ["qtd_objetivas", "Número de objetivas"],
   "Questões discursivas": ["qtd_discursivas", "Número de discursivas"],
+  "Formato da 2ª chamada": ["segunda_chamada_8_2", "2ª chamada no formato 8 + 2 (entrada tardia)"],
   "Valor de cada discursiva": ["discursiva_abaixo_minimo", "Discursiva abaixo do mínimo"],
   "Numeração das questões": ["numeracao", "Numeração das questões"],
   "Soma das questões": ["soma_pontos", "Soma dos pontos"],
