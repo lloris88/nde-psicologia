@@ -443,20 +443,24 @@ function analyze(fileName, pdf, rules, override){
   const turnoLt = R ? turnoLetter(R.turno) : tl;
   const turmaNome = (R ? R.turma : H.turma || "").replace(/\//g, "-");
   const codNome = R ? (R.cod || R.id) : H.discCod;
-  const profNome = titleCase(R ? R.prof : H.prof || "");
-  if(turmaNome && codNome && profNome) sug = [turmaNome, codNome, modelo, profNome, turnoLt || "?"].join(" – ");
   const base = fileName.replace(/\.pdf$/i, "");
   const parts = base.split(/\s+[–—-]\s+/);
+  /* Na sugestão, mantém o nome do professor e o complemento do turno ("M2") que ele mesmo usou, se estiverem certos. */
+  const profArq = parts.length === 5 && R && mesmoProfessor(parts[3], R.prof) ? parts[3].trim() : null;
+  const profNome = profArq || titleCase(R ? R.prof : H.prof || "");
+  const turnoArq = parts.length === 5 && turnoLt && new RegExp("^" + turnoLt + "\\d{0,2}$", "i").test(parts[4].trim()) ? parts[4].trim().toUpperCase() : null;
+  if(turmaNome && codNome && profNome) sug = [turmaNome, codNome, modelo, profNome, turnoArq || turnoLt || "?"].join(" – ");
   if(parts.length === 5){
     const bad = [];
     if(R && nk(parts[0]) !== nk(R.turma)) bad.push("turma");
     if(R && ![R.cod, R.id].some(c => c && nk(c) === nk(parts[1]))) bad.push("código da disciplina");
     if(!/^[A-Za-z]$/.test(parts[2].trim())) bad.push("modelo");
     if(R && !mesmoProfessor(parts[3], R.prof)) bad.push("professor");
-    if(turnoLt && parts[4].trim().toUpperCase() !== turnoLt) bad.push("turno");
+    if(turnoLt && !turnoArq) bad.push("turno");  /* "M" ou "M2" (número de controle do professor) */
     /* REGRA dez/2026: nome do arquivo é AVISO, com o nome correto sugerido. */
     add("Arquivo", bad.length ? WA : OK, "Nome do arquivo", "TURMA – CÓDIGO – MODELO – PROFESSOR – TURNO", base, bad.length ? "Divergente em: " + bad.join(", ") + "." + (sug ? " Sugestão: " + sug + ".pdf" : "") : "");
   } else add("Arquivo", WA, "Nome do arquivo", "TURMA – CÓDIGO – MODELO – PROFESSOR – TURNO", base, "Não segue o modelo de 5 partes separadas por “ – ”." + (sug ? " Sugestão: " + sug + ".pdf" : ""));
+  if(sug && checks[checks.length - 1].nivel !== OK) checks[checks.length - 1].copiar = sug;
 
   return {fileName, H, Q, checks, row, sug, M, tipo};
 }
@@ -523,11 +527,14 @@ function regHtml(reg){
   if(reg.estado === "ok") return `<span class="pill in">Tentativa ${reg.tentativa}</span><span class="pill in">Protocolo ${esc(reg.protocolo)}</span>`;
   return `<span class="pill wa">Não registrada</span>`;
 }
+/* Botão para copiar o nome sugerido do arquivo (sem o ".pdf", que o arquivo já tem). */
+const botaoCopiarNome = nome => nome ? `<div class="copiar-nome"><code class="name">${esc(nome)}</code><button type="button" data-copiar-nome="${esc(nome)}">Copiar nome</button><span class="note">Depois, clique com o botão direito no arquivo → Renomear → cole (Ctrl + V).</span></div>` : "";
+
 function revisaoHtml(p, idx, s){
   if(p.reg || !s.abertos.length || s.erros.length) return "";
   const c = s.abertos[0], n = s.avisos.length - s.abertos.length + 1;
   return `<div class="revisao"><div class="rv-t">Aviso ${n} de ${s.avisos.length}: <b>${esc(c.item)}</b></div>
-    <div>Encontrado: ${esc(c.encontrado)}</div>${c.esperado && c.esperado !== "—" ? `<div class="d">Esperado: ${esc(c.esperado)}</div>` : ""}${c.detalhe ? `<div class="d">${esc(c.detalhe)}</div>` : ""}
+    <div>Encontrado: ${esc(c.encontrado)}</div>${c.esperado && c.esperado !== "—" ? `<div class="d">Esperado: ${esc(c.esperado)}</div>` : ""}${c.detalhe ? `<div class="d">${esc(c.detalhe)}</div>` : ""}${botaoCopiarNome(c.copiar)}
     <p class="rv-p">É para deixar assim?</p>
     <div class="tools"><button class="pri" data-manter="${idx}" data-k="${esc(chaveAviso(c))}">Manter assim e ir para o próximo</button><button data-corrigir="${idx}" data-k="${esc(chaveAviso(c))}">Vou corrigir</button></div></div>`;
 }
@@ -574,7 +581,7 @@ function render(){
       html += `<h3>Questões lidas</h3><table><tr><th>Nº</th><th>Tipo</th><th>Pontos</th><th>Alternativas</th></tr>` +
         A.Q.qs.map(q => `<tr><td>${String(q.n).padStart(2, "0")}</td><td>${q.tipo}</td><td>${q.pontos == null ? "?" : fmtN(q.pontos)}</td><td>${q.tipo === "objetiva" ? esc(q.alts.split("").join(" ")) : "—"}</td></tr>`).join("") + "</table>";
     }
-    if(A.sug) html += `<h3>Nome sugerido para o arquivo</h3><code class="name">${esc(A.sug)}.pdf</code><p class="note">Modelo “${esc(A.sug.split(" – ")[2])}” assumido quando o campo está em branco; troque pela letra correta. A barra “/” da turma vira “-” porque não é aceita em nomes de arquivo.</p>`;
+    if(A.sug) html += `<h3>Nome sugerido para o arquivo</h3>${botaoCopiarNome(A.sug)}<p class="note">Modelo “${esc(A.sug.split(" – ")[2])}” assumido quando o campo está em branco; troque pela letra correta. A barra “/” da turma vira “-” porque não é aceita em nomes de arquivo.</p>`;
     const r = p.reg || {};
     const regLinha = r.estado === "ok" ? `<span class="note">Tentativa ${r.tentativa} · Protocolo <b>${esc(r.protocolo)}</b></span>`
       : r.msg ? `<span class="note err">${esc(r.msg)}</span>`
@@ -588,6 +595,13 @@ function render(){
   resEl.querySelectorAll("[data-desfazer]").forEach(b => b.onclick = e => { e.preventDefault(); MANTIDOS.delete(b.dataset.k); PDFS[+b.dataset.desfazer].open = true; render(); });
   resEl.querySelectorAll("[data-corrigir]").forEach(b => b.onclick = e => { e.preventDefault(); PDFS[+b.dataset.corrigir].corrigir.add(b.dataset.k); PDFS[+b.dataset.corrigir].open = true; render(); });
   resEl.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copyReport(+b.dataset.copy));
+  resEl.querySelectorAll("[data-copiar-nome]").forEach(b => b.onclick = async e => {
+    e.preventDefault();
+    const t = b.dataset.copiarNome;
+    try{ await navigator.clipboard.writeText(t); }
+    catch{ const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+    b.textContent = "Copiado!"; setTimeout(() => { b.textContent = "Copiar nome"; }, 2000);
+  });
   resEl.querySelectorAll("[data-dl]").forEach(b => b.onclick = () => downloadReport(+b.dataset.dl));
   resEl.querySelectorAll("details.res").forEach((d, i) => d.addEventListener("toggle", () => { if(PDFS[i]) PDFS[i].open = d.open; }));
 }

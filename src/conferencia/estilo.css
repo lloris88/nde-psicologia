@@ -58,3 +58,7 @@ code.name{background:var(--inbg);padding:3px 7px;border-radius:6px;font-size:13p
 .revisao .rv-p{font-weight:600;margin:10px 0 0}
 button.mini{font-size:12px;padding:2px 8px;margin-top:4px}
 tr.mantido td{opacity:.7}
+
+.copiar-nome{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.copiar-nome button{padding:4px 12px;font-size:13px}
+.copiar-nome .note{flex-basis:100%;margin:0}
