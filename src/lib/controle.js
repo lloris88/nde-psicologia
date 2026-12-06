@@ -2,11 +2,11 @@
 import { strip, nk, tokens } from "./normaliza.js";
 
 /** A disciplina tem prova? Não têm: projetos (extensão, pesquisa…), estágios (qualquer tipo),
-    tópicos e disciplinas online (EAD). */
+    tópicos, TCC e disciplinas online (EAD). */
 export function temProva(t){
   if(t.ead) return false;
   const d = " " + strip(t.disciplina || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ") + " ";
-  return !/ (PROJETO|PROJETOS|ESTAGIO|ESTAGIOS|TOPICO|TOPICOS) /.test(d);
+  return !/ (PROJETO|PROJETOS|ESTAGIO|ESTAGIOS|TOPICO|TOPICOS|TCC) /.test(d) && !/ TRABALHO DE CONCLUSAO /.test(d);
 }
 
 /** Identifica a mesma prova entre a planilha, as conferências e as marcações: turma + disciplina + professor. */

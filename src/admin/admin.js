@@ -87,7 +87,8 @@ $("perfilForm").onsubmit = async e => {
   carregarPerfil();
 };
 
-const COLS_ENVIO = [["N1", "N1"], ["N2", "N2"], ["2CH", "2ª chamada"], ["EX", "Exame final"]];
+// Só N1 e N2: 2ª chamada e exame final não são obrigatórias (só existem se o aluno faltar ou não passar).
+const COLS_ENVIO = [["N1", "N1"], ["N2", "N2"]];
 let CTRL = [], MARCAS = new Map(), CONFERIDAS = new Set(), estCtrl = {chave:"professor", desc:false}, ctrlFiltradas = [];
 const chaveMarca = (k, tipo) => k + "#" + tipo;
 const quando = ts => new Date(ts).toLocaleDateString("pt-BR");
