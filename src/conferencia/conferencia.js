@@ -265,10 +265,10 @@ function analyze(fileName, pdf, rules, override){
   };
 
   const campusEsp = rules.campus;
-  /* REGRA dez/2026: campus errado é ERRO; curso e nome da disciplina divergentes são AVISO. */
+  /* REGRA dez/2026: campus, curso, nome da disciplina e professor divergentes são ERRO. */
   campo("Campus", H.campus, campusEsp || null, v => campusConfere(v, campusEsp), `Campus diferente do esperado (${campusEsp}). Formas abreviadas do mesmo campus são aceitas; outro campus é erro.`);
-  campo("Curso", H.curso, row && row.curso ? row.curso : null, v => nk(v) === nk(row.curso), "", WA);
-  campo("Nome da disciplina", H.discNome, row ? row.disc : null, v => nk(v) === nk(row.disc), "", WA);
+  campo("Curso", H.curso, row && row.curso ? row.curso : null, v => nk(v) === nk(row.curso), "Diferente do curso da planilha.");
+  campo("Nome da disciplina", H.discNome, row ? row.disc : null, v => nk(v) === nk(row.disc), "Diferente do nome da disciplina na planilha.");
 
   /* código da disciplina */
   if(!(H.discCod || "").trim()) add("Cabeçalho", ER, "Código da disciplina", row ? [row.id, row.cod].filter(Boolean).join(" ou ") : "Preenchido", emptyTxt, "");
@@ -279,8 +279,8 @@ function analyze(fileName, pdf, rules, override){
   } else add("Cabeçalho", OK, "Código da disciplina", "Preenchido", H.discCod, "");
 
   if(M.status === "ok" && M.alternatives && M.alternatives.length > 1 && !M.alternatives.some(r => tokens(r.prof) === tokens(H.prof))){
-    add("Cabeçalho", WA, "Professor", [...new Set(M.alternatives.map(r => r.prof))].join(" / "), H.prof || emptyTxt, "O nome não confere com nenhum professor da turma/disciplina na planilha.");
-  } else campo("Professor", H.prof, row ? row.prof : null, v => tokens(v) === tokens(row.prof), "", WA);   /* REGRA dez/2026: aviso */
+    add("Cabeçalho", ER, "Professor", [...new Set(M.alternatives.map(r => r.prof))].join(" / "), H.prof || emptyTxt, "O nome não confere com nenhum professor da turma/disciplina na planilha.");
+  } else campo("Professor", H.prof, row ? row.prof : null, v => tokens(v) === tokens(row.prof), "Diferente do nome do professor na planilha.");
 
   if(M.status === "noturma") add("Cabeçalho", ER, "Código da turma", "Existente na planilha", H.turma || emptyTxt, "Turma não encontrada na planilha. Confira pontuação, barras e letras.");
   else if(M.status === "nodisc") add("Cabeçalho", ER, "Código da turma", "Turma com essa disciplina", H.turma, "A turma existe, mas nenhuma disciplina dela bate com o código/nome informado. Disciplinas da turma: " + [...new Set(M.rows.map(r => r.disc))].join("; "));
@@ -371,7 +371,7 @@ function analyze(fileName, pdf, rules, override){
     }
     /* numeração */
     const seqOk = Q.qs.every((q, i) => q.n === i + 1);
-    add(G, seqOk ? OK : WA, "Numeração das questões", "1, 2, 3…", Q.qs.map(q => q.n).join(", "), seqOk ? "" : "Numeração fora de sequência ou repetida.");
+    add(G, seqOk ? OK : ER, "Numeração das questões", "1, 2, 3…", Q.qs.map(q => q.n).join(", "), seqOk ? "" : "Numeração fora de sequência ou repetida.");
     /* pontos */
     const falta = Q.qs.filter(q => q.pontos == null);
     /* REGRA dez/2026: não ter o valor em cada questão não é erro nem aviso (pode estar por bloco). */
