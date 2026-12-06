@@ -16,11 +16,11 @@ test("nomes em formato de título", () => {
   assert.equal(nomeProprio("PSICOLOGIA DO DESENVOLVIMENTO ADULTO E IDOSO"), "Psicologia do Desenvolvimento Adulto e Idoso");
   assert.equal(nomeProprio("ESTATÍSTICA APLICADA À PSICOLOGIA"), "Estatística Aplicada à Psicologia");
   assert.equal(nomeProprio("PROJETO DE EXTENSÃO III"), "Projeto de Extensão III");
-  assert.equal(nomeProprio("LUANA PINHA FERNANDES CHARRET"), "Luana Pinha Fernandes Charret");
-  assert.equal(nomeProprio("FERNANDO ROSENDO DA CUNHA E SILVA"), "Fernando Rosendo da Cunha e Silva");
+  assert.equal(nomeProprio("ANA BEATRIZ COSTA LIMA"), "Ana Beatriz Costa Lima");
+  assert.equal(nomeProprio("JOAO PEDRO DA ROCHA E MELO"), "Joao Pedro da Rocha e Melo");
   assert.equal(nomeProprio("TCC"), "TCC");
 });
 test("chave igual para grafias diferentes da mesma prova", () => {
-  assert.equal(chaveControle("PSI.N.2.2026/2.B", "Psicologia Social", "Gabriel Ramos Caumo"),
-               chaveControle("psi.n.2.2026/2.b", "PSICOLOGIA SOCIAL", "CAUMO GABRIEL RAMOS"));
+  assert.equal(chaveControle("PSI.N.2.2026/2.B", "Psicologia Social", "Bruno Teles Vidal"),
+               chaveControle("psi.n.2.2026/2.b", "PSICOLOGIA SOCIAL", "VIDAL BRUNO TELES"));
 });

@@ -4,6 +4,7 @@
    cada conferência é registrada (RPC registrar_conferencia) e o relatório ganha o protocolo. */
 import { campusConfere } from "../lib/campus.js";
 import { nomeProprio } from "../lib/controle.js";
+import { mesmoProfessor } from "../lib/nomes.js";
 import "./estilo.css";
 import "@fontsource-variable/figtree";
 import "./tema.css";
@@ -203,7 +204,7 @@ function matchSheet(h, override){
   if(!rows.length){
     const sw = SHEET.rows.filter(r => nk(r.turma) === nk(h.discCod) && (nk(r.cod) === nk(h.turma) || nk(r.id) === nk(h.turma)));
     if(sw.length){
-      const byP = sw.filter(r => tokens(r.prof) === tokens(h.prof));
+      const byP = [...sw.filter(r => tokens(r.prof) === tokens(h.prof)), ...sw.filter(r => mesmoProfessor(h.prof, r.prof))];
       return {status:"swap", row:(byP[0] || sw[0])};
     }
     return {status:"noturma"};
@@ -211,7 +212,8 @@ function matchSheet(h, override){
   const kc = nk(h.discCod), kn = nk(h.discNome), kp = tokens(h.prof);
   let c = rows.filter(r => (kc && (nk(r.id) === kc || nk(r.cod) === kc)) || (kn && nk(r.disc) === kn));
   if(!c.length) return {status:"nodisc", rows};
-  const byProf = c.filter(r => tokens(r.prof) === kp);
+  /* nome completo igual primeiro; senão, nome abreviado ("Ana Lima") */
+  const byProf = [...c.filter(r => tokens(r.prof) === kp), ...c.filter(r => mesmoProfessor(h.prof, r.prof))];
   return {status:"ok", row:(byProf[0] || c[0]), alternatives:c};
 }
 
@@ -281,9 +283,9 @@ function analyze(fileName, pdf, rules, override){
       okId ? "Confere com o ID da turma-disciplina da planilha (IDTURMADISC)." : okCod ? "Confere com o código da disciplina (CodDisciplina)." : "");
   } else add("Cabeçalho", OK, "Código da disciplina", "Preenchido", H.discCod, "");
 
-  if(M.status === "ok" && M.alternatives && M.alternatives.length > 1 && !M.alternatives.some(r => tokens(r.prof) === tokens(H.prof))){
+  if(M.status === "ok" && M.alternatives && M.alternatives.length > 1 && !M.alternatives.some(r => mesmoProfessor(H.prof, r.prof))){
     add("Cabeçalho", ER, "Professor", [...new Set(M.alternatives.map(r => r.prof))].join(" / "), H.prof || emptyTxt, "O nome não confere com nenhum professor da turma/disciplina na planilha.");
-  } else campo("Professor", H.prof, row ? row.prof : null, v => tokens(v) === tokens(row.prof), "Diferente do nome do professor na planilha.");
+  } else campo("Professor", H.prof, row ? row.prof : null, v => mesmoProfessor(v, row.prof), "Diferente do nome do professor na planilha (nome abreviado é aceito).");
 
   if(M.status === "noturma") add("Cabeçalho", ER, "Código da turma", "Existente na planilha", H.turma || emptyTxt, "Turma não encontrada na planilha. Confira pontuação, barras e letras.");
   else if(M.status === "nodisc") add("Cabeçalho", ER, "Código da turma", "Turma com essa disciplina", H.turma, "A turma existe, mas nenhuma disciplina dela bate com o código/nome informado. Disciplinas da turma: " + [...new Set(M.rows.map(r => r.disc))].join("; "));
@@ -433,7 +435,7 @@ function analyze(fileName, pdf, rules, override){
     if(R && nk(parts[0]) !== nk(R.turma)) bad.push("turma");
     if(R && ![R.cod, R.id].some(c => c && nk(c) === nk(parts[1]))) bad.push("código da disciplina");
     if(!/^[A-Za-z]$/.test(parts[2].trim())) bad.push("modelo");
-    if(R && tokens(parts[3]) !== tokens(R.prof)) bad.push("professor");
+    if(R && !mesmoProfessor(parts[3], R.prof)) bad.push("professor");
     if(turnoLt && parts[4].trim().toUpperCase() !== turnoLt) bad.push("turno");
     /* REGRA dez/2026: nome do arquivo é AVISO, com o nome correto sugerido. */
     add("Arquivo", bad.length ? WA : OK, "Nome do arquivo", "TURMA – CÓDIGO – MODELO – PROFESSOR – TURNO", base, bad.length ? "Divergente em: " + bad.join(", ") + "." + (sug ? " Sugestão: " + sug + ".pdf" : "") : "");
