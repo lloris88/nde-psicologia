@@ -94,7 +94,7 @@ async function readPdf(file){
 /* ---------- cabeçalho ---------- */
 const LABELS = [
   ["campus","campus"],["curso","curso"],["discNome","nome da disciplina"],["discCod","codigo da disciplina"],
-  ["prof","professor"],["turma","codigo da turma"],["turno","turno"],["data","data da aplicacao"],
+  ["prof","professor(?:a|\\(a\\))?"],["turma","codigo da turma"],["turno","turno"],["data","data da aplicacao"],
   ["valor","valor da avaliacao"],["modelo","modelo de prova"],["copias","quantidade de copias"],
   ["aluno","aluno\\(a\\)"],["matric","matricula"],["obs","obs"],["nde","validado pelo nde"],
   ["membro","membro do nde"],["nota","nota da avaliacao"]
@@ -163,7 +163,8 @@ function parseQuestions(text){
     if(gab >= 0 && gab > m.index && gab < end) end = gab;
     const seg = t.slice(m.index, end);
     const head = seg.slice(0, 80).replace(/\s+/g, " ");
-    let pm = /\(\s*(\d+(?:[.,]\d+)?)\s*(?:pontos?|pts?\.?)\s*\)/i.exec(head);
+    /* "(2,5 pontos)", "(2,5 pts)" e também "(2,5 p)" */
+    let pm = /\(\s*(\d+(?:[.,]\d+)?)\s*(?:pontos?|pts?\.?|p\.?)\s*\)/i.exec(head);
     /* valor no meio do enunciado, ex.: "… definida como (2,25 pontos):" */
     if(!pm) pm = /\(\s*(\d+(?:[.,]\d+)?)\s*(?:pontos?|pts?\.?)\s*\)/i.exec(seg) || /(?:^|[\s(])(\d+(?:[.,]\d+)?)\s*pontos?\s*\)/i.exec(seg);
     if(!pm) pm = /^QUEST[ÃA]O\s*\d+\s*[–—:-]\s*(?:valor\s*[:–—-]?\s*)?(\d+(?:[.,]\d+)?)(?!\d)/i.exec(head);
@@ -254,6 +255,17 @@ function matchSheet(h, override){
   if(!SHEET) return {status:"nosheet"};
   if(override !== undefined && override !== ""){ return {status:"ok", row:SHEET.rows[+override], manual:true}; }
   const rows = SHEET.rows.filter(r => nk(r.turma) === nk(h.turma));
+  /* Sem o campo "Código da turma" e com o código da turma no campo "Código da disciplina" (cabeçalho antigo). */
+  if(!rows.length && !nk(h.turma) && h.discCod){
+    const tr = SHEET.rows.filter(r => nk(r.turma) === nk(h.discCod));
+    if(tr.length){
+      const kn = nk(h.discNome);
+      let c = tr.filter(r => kn && (nk(r.disc) === kn || kn.startsWith(nk(r.disc)) || nk(r.disc).startsWith(kn)));
+      if(!c.length) c = tr;
+      const byP = [...c.filter(r => tokens(r.prof) === tokens(h.prof)), ...c.filter(r => mesmoProfessor(h.prof, r.prof))];
+      return {status:"turmaNaDisc", row:(byP[0] || c[0])};
+    }
+  }
   if(!rows.length){
     const sw = SHEET.rows.filter(r => nk(r.turma) === nk(h.discCod) && (nk(r.cod) === nk(h.turma) || nk(r.id) === nk(h.turma)));
     if(sw.length){
@@ -312,7 +324,7 @@ function analyze(fileName, pdf, rules, override){
   const M = matchSheet(H, override);
   if(turmasCab.length > 1){ const fora = turmasCab.filter(c => !existeTurma(c)); add("Cabeçalho", WA, "Mais de um código de turma", "Um código de turma", turmasCab.join(" · "), "Aceito (turmas misturadas na mesma disciplina). Conferi usando " + H.turma + "." + (fora.length ? " Não encontrado no semestre: " + fora.join(", ") + "." : "")); }
   if(discsCab.length > 1) add("Cabeçalho", WA, "Mais de um código de disciplina", "Um código de disciplina", discsCab.join(" · "), "Aceito. Conferi usando " + H.discCod + ".");
-  const row = (M.status === "ok" || M.status === "swap") ? M.row : null;
+  const row = (M.status === "ok" || M.status === "swap" || M.status === "turmaNaDisc") ? M.row : null;
   if(M.status === "swap") add("Cabeçalho", ER, "Campos trocados", "Código da disciplina e código da turma nos campos certos", "Estão invertidos", "Em “Código da disciplina” está o código da turma (" + H.discCod + ") e em “Código da turma” está o código da disciplina (" + H.turma + "). Conferi o restante usando a turma e a disciplina corretas.");
   if(M.status === "nosheet") add("Cabeçalho", IN, "Dados da planilha", "Planilha carregada", "Não carregada", "Sem a planilha só confiro se os campos estão preenchidos e o formato das questões.");
 
@@ -328,7 +340,14 @@ function analyze(fileName, pdf, rules, override){
   /* REGRA dez/2026: campus, curso, nome da disciplina e professor divergentes são ERRO. */
   campo("Campus", H.campus, campusEsp || null, v => campusConfere(v, campusEsp), `Campus diferente do esperado (${campusEsp}). Formas abreviadas do mesmo campus são aceitas; outro campus é erro.`);
   campo("Curso", H.curso, row && row.curso ? row.curso : null, v => nk(v) === nk(row.curso), "Diferente do curso da planilha.");
-  campo("Nome da disciplina", H.discNome, row ? row.disc : null, v => nk(v) === nk(row.disc), "Diferente do nome da disciplina na planilha.");
+  /* Aceita o nome seguido da sigla da disciplina: "Técnicas de Exame Psicológico TEP" ou "(TEP)". */
+  const mesmaDisciplina = (v, disc) => {
+    if(nk(v) === nk(disc)) return true;
+    const sigla = strip(disc).toUpperCase().split(/[^A-Z0-9]+/).filter(w => w && !["DE","DA","DO","DAS","DOS","E","EM","NA","NO","A","O"].includes(w)).map(w => w[0]).join("");
+    const m = /^(.*?)[\s\-–—(]+([A-Za-z]{2,8})\)?\s*$/.exec(String(v).trim());
+    return !!m && sigla.length >= 2 && strip(m[2]).toUpperCase() === sigla && nk(m[1]) === nk(disc);
+  };
+  campo("Nome da disciplina", H.discNome, row ? row.disc : null, v => mesmaDisciplina(v, row.disc), "Diferente do nome da disciplina na planilha.");
 
   /* código da disciplina */
   if(!(H.discCod || "").trim()) add("Cabeçalho", ER, "Código da disciplina", row ? [row.id, row.cod].filter(Boolean).join(" ou ") : "Preenchido", emptyTxt, "");
@@ -344,10 +363,12 @@ function analyze(fileName, pdf, rules, override){
 
   if(M.status === "noturma") add("Cabeçalho", ER, "Código da turma", "Existente na planilha", H.turma || emptyTxt, "Turma não encontrada na planilha. Confira pontuação, barras e letras.");
   else if(M.status === "nodisc") add("Cabeçalho", ER, "Código da turma", "Turma com essa disciplina", H.turma, "A turma existe, mas nenhuma disciplina dela bate com o código/nome informado. Disciplinas da turma: " + [...new Set(M.rows.map(r => r.disc))].join("; "));
+  else if(M.status === "turmaNaDisc") add("Cabeçalho", ER, "Código da turma", row.turma, emptyTxt, "O código da turma (" + H.discCod + ") foi colocado no campo “Código da disciplina”, e o cabeçalho não tem o campo “Código da turma”. Use o cabeçalho atual da prova. Conferi o restante usando essa turma.");
   else campo("Código da turma", H.turma, row ? row.turma : null, v => nk(v) === nk(row.turma));
 
   const tl = turnoLetter(H.turno || "");
   campo("Turno", H.turno, row ? TURNO_NOME[turnoLetter(row.turno)] || row.turno : null, () => tl && tl === turnoLetter(row.turno));
+  if(H.turno == null && checks[checks.length - 1].nivel === ER) checks[checks.length - 1].detalhe = "O cabeçalho não tem o campo “Turno”. Use o cabeçalho atual da prova.";
   if(row && tl && tl === turnoLetter(row.turno)) { const c = checks[checks.length - 1]; c.esperado = TURNO_NOME[tl]; }
 
   /* data */
@@ -443,6 +464,14 @@ function analyze(fileName, pdf, rules, override){
       const mistura = fim >= 0 && Q.qs.slice(fim).some(q => q.tipo === "objetiva");
       add(G, mistura ? WA : OK, "Ordem", "Objetivas e depois discursivas", mistura ? "Intercaladas" : (obj.length ? "Objetivas primeiro" : "Só discursivas"), "");
     }
+    /* Itens de uma discursiva numerados ("1- …", "2- …"): o padrão é a), b)… — é AVISO, não erro. */
+    const itensNum = dis.filter(q => {
+      const nums = [...(q.stem || "").matchAll(/(?:^|\n)[ \t]*(\d)[ \t]*[-–—).][ \t]*\S/g)].map(m => +m[1]);
+      return nums.includes(1) && nums.includes(2) && !/(?:^|\n)[ \t]*\(?a\)/i.test(q.stem || "");
+    });
+    if(itensNum.length) add(G, WA, "Itens da discursiva", "Itens indicados por letras: a), b)…",
+      itensNum.map(q => "Q" + String(q.n).padStart(2, "0") + ": itens numerados (1, 2…)").join(" · "),
+      "Quando uma discursiva tem mais de um comando, o correto é indicar os itens por letras: a), b)… Números (1, 2) podem ser confundidos com outras questões.");
     /* numeração */
     const seqOk = Q.qs.every((q, i) => q.n === i + 1);
     add(G, seqOk ? OK : ER, "Numeração das questões", "1, 2, 3…", Q.qs.map(q => q.n).join(", "), seqOk ? "" : "Numeração fora de sequência ou repetida.");
