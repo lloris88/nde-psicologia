@@ -4,19 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Conferência de Provas</title>
+<meta name="theme-color" content="#950346">
+<title>Conferência de Provas · NDE Psicologia</title>
 </head>
-<body>
-<main>
-<h1>Conferência de Provas</h1>
-<div id="pacoteBanner"><p class="note">Carregando o semestre…</p></div>
-<p class="sub" id="subtxt">Envie a prova em PDF. O app confere cabeçalho, formato, pontuação e datas e mostra o que precisa ser ajustado antes do envio. A prova é lida no seu computador e não é enviada para lugar nenhum.</p>
+<body class="tema-prof">
 
-<section class="card">
-  <h2><span class="num" id="num2">1</span> Provas em PDF</h2>
+<header class="tp-topo">
+  <div class="tp-wrap">
+    <span class="tp-marca"><span class="tp-sigla">NDE</span> Psicologia</span>
+    <span class="tp-topo-dir">Ferramenta interna da coordenação</span>
+  </div>
+</header>
+<div class="tp-faixa">
+  <div class="tp-wrap">Núcleo Docente Estruturante · Curso de Psicologia · Campus Duque de Caxias</div>
+</div>
+
+<section class="tp-hero">
+  <div class="tp-wrap">
+    <div id="pacoteBanner"><p class="note">Carregando o semestre…</p></div>
+    <h1>Conferência de Provas</h1>
+    <ul class="tp-checks">
+      <li>Confere cabeçalho, formato, pontuação e datas antes do envio para a impressão.</li>
+      <li>A prova é lida no seu computador e não é enviada para lugar nenhum.</li>
+      <li>Ao final, gera o relatório com protocolo para anexar ao e-mail da coordenação.</li>
+    </ul>
+  </div>
+</section>
+
+<main>
+<section class="card tp-envio">
+  <h2><span class="num">1</span> Envie a prova em PDF</h2>
   <label class="drop" id="dropP"><input type="file" id="fileP" accept=".pdf,application/pdf" multiple>
+    <span class="tp-drop-icone" aria-hidden="true"></span>
     <b>Clique ou arraste uma ou mais provas aqui</b><br>Você pode conferir várias de uma vez</label>
-  <p class="note">Os dados da sua turma (disciplina, código, professor, turno e dias de aula) são buscados no cadastro do semestre a partir do código da turma no cabeçalho. Ao final, o app registra só o resultado da conferência (quantidade de erros e avisos, tipo e data da prova) e gera um protocolo. O PDF e o texto da prova não são enviados.</p>
+  <p class="note">Os dados da sua turma (disciplina, código, professor, turno e dias de aula) são buscados no cadastro do semestre a partir do código da turma no cabeçalho. Ao final, o site registra só o resultado da conferência (quantidade de erros e avisos, tipo e data da prova) e gera um protocolo. O PDF e o texto da prova não são enviados.</p>
   <p class="note">Corrigiu a prova? Envie o PDF de novo: cada envio conta como uma nova tentativa. Quando aparecer “Sem pendências”, baixe ou copie o relatório e anexe ao e-mail para a coordenação junto com a prova.</p>
 </section>
 
@@ -37,8 +58,14 @@
 </details>
 
 <div id="results"></div>
-<p class="rodape"><a href="admin/">Área da coordenação</a></p>
 </main>
+
+<footer class="tp-rodape">
+  <div class="tp-wrap">
+    <span><b>NDE Psicologia</b> · Conferência de Provas</span>
+    <a href="admin/">Área da coordenação</a>
+  </div>
+</footer>
 <script type="module" src="/src/conferencia/conferencia.js"></script>
 </body>
 </html>

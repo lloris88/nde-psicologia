@@ -5,6 +5,8 @@
 import { campusConfere } from "../lib/campus.js";
 import { nomeProprio } from "../lib/controle.js";
 import "./estilo.css";
+import "@fontsource-variable/figtree";
+import "./tema.css";
 import * as pdfjs from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.js?url";
 import { sb } from "../lib/supabase.js";

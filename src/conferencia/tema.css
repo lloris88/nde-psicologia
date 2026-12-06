@@ -1,0 +1,74 @@
+/* Tema da página dos professores: inspirado na identidade visual da instituição
+   (magenta, vinho e degradê roxo→rosa), sem copiar logotipos. A área da coordenação não usa este arquivo. */
+body.tema-prof{
+  --mag:#d31c5b; --mag-esc:#950346; --mag-claro:#fdf2f7; --roxo:#502984;
+  --bg:#ffffff; --card:#ffffff; --ink:#262626; --mut:#707070; --line:#e8e8e8;
+  --acc:#d31c5b; --accbg:#fdf2f7;
+  --ok:#037a3a; --okbg:#e6f7ee; --er:#c50000; --erbg:#fdecec; --wa:#7a5a00; --wabg:#fff6da; --in:#4a4a4a; --inbg:#f3f3f3;
+  color-scheme:light;
+  background:#fafafa; color:var(--ink);
+  font:16px/1.55 "Figtree Variable", "Segoe UI", Roboto, system-ui, sans-serif;
+}
+.tema-prof .tp-wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+
+/* topo branco + faixa vinho */
+.tema-prof .tp-topo{background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.08);position:relative;z-index:2}
+.tema-prof .tp-topo .tp-wrap{display:flex;align-items:center;justify-content:space-between;height:68px;gap:12px}
+.tema-prof .tp-marca{font-size:22px;font-weight:700;color:var(--mag);letter-spacing:-.01em;white-space:nowrap}
+.tema-prof .tp-sigla{display:inline-block;background:var(--mag);color:#fff;border-radius:6px;padding:0 8px;margin-right:4px;font-weight:800}
+.tema-prof .tp-topo-dir{font-size:14px;color:var(--mut)}
+.tema-prof .tp-faixa{background:var(--mag-esc);color:#fff;font-size:14px;font-weight:600}
+.tema-prof .tp-faixa .tp-wrap{padding-top:11px;padding-bottom:11px}
+
+/* faixa de destaque em degradê */
+.tema-prof .tp-hero{background:linear-gradient(160deg,var(--roxo) 0%,#8a2a8c 45%,#e8417f 100%);color:#fff;padding:40px 0 92px}
+.tema-prof .tp-hero h1{font-size:44px;line-height:1.1;font-weight:700;margin:14px 0 18px;letter-spacing:-.015em}
+.tema-prof #pacoteBanner p{margin:0}
+.tema-prof #pacoteBanner .pill{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);padding:6px 14px;font-size:14px}
+.tema-prof #pacoteBanner .pill.er{background:#fff;color:var(--er);border-color:#fff}
+.tema-prof #pacoteBanner .note{color:rgba(255,255,255,.85);margin-left:8px}
+.tema-prof #pacoteBanner .err{display:inline-block;background:#fff;color:var(--er);border-radius:8px;padding:8px 12px;margin-top:10px}
+.tema-prof .tp-checks{list-style:none;margin:0;padding:0;max-width:640px}
+.tema-prof .tp-checks li{position:relative;padding-left:32px;margin:10px 0;font-size:16px;color:rgba(255,255,255,.95)}
+.tema-prof .tp-checks li::before{content:"✓";position:absolute;left:0;top:1px;width:20px;height:20px;border:1.5px solid #fff;border-radius:50%;
+  font-size:12px;font-weight:700;display:grid;place-items:center}
+
+/* conteúdo: o cartão de envio sobe sobre o degradê */
+.tema-prof main{max-width:1040px;margin:-64px auto 0;padding:0 20px 56px;position:relative;z-index:1}
+.tema-prof .card{border:1px solid var(--line);border-radius:12px;padding:22px 24px;box-shadow:0 6px 24px rgba(38,38,38,.07)}
+.tema-prof .card h2{font-size:20px;font-weight:700}
+.tema-prof .num{width:28px;height:28px;font-size:14px;background:var(--mag)}
+.tema-prof .drop{border:2px dashed #e7b3c8;background:var(--mag-claro);border-radius:12px;padding:30px 22px;color:var(--mut)}
+.tema-prof .drop b{color:var(--mag-esc);font-size:17px}
+.tema-prof .drop:hover,.tema-prof .drop.over{border-color:var(--mag);background:#fbe3ee}
+.tema-prof .tp-drop-icone{display:block;margin:0 auto 10px;width:38px;height:44px;border:2px solid var(--mag);border-radius:6px;position:relative}
+.tema-prof .tp-drop-icone::after{content:"PDF";position:absolute;bottom:5px;left:0;right:0;text-align:center;font-size:10px;font-weight:800;color:var(--mag)}
+.tema-prof .note{font-size:14px;color:var(--mut)}
+
+/* botões no estilo da instituição */
+.tema-prof button{border-radius:6px;border:1px solid #e3c2d0;background:#fff;color:var(--mag-esc);font-weight:600;padding:8px 14px}
+.tema-prof button:hover{border-color:var(--mag);background:var(--mag-claro)}
+.tema-prof button.pri{background:var(--mag);border-color:var(--mag);color:#fff}
+.tema-prof button.pri:hover{background:var(--mag-esc);border-color:var(--mag-esc)}
+.tema-prof button.mini{font-weight:600}
+
+/* resultados */
+.tema-prof .res{border-radius:12px;box-shadow:0 4px 18px rgba(38,38,38,.06)}
+.tema-prof .res .fn{font-weight:700}
+.tema-prof .banner{font-weight:700}
+.tema-prof .body h3{color:var(--mag-esc);letter-spacing:.05em}
+.tema-prof .revisao{border-radius:12px}
+.tema-prof a{color:var(--mag)}
+
+/* rodapé lilás → branco */
+.tema-prof .tp-rodape{background:linear-gradient(#f3ecf8,#fff);padding:34px 0 40px;font-size:14px;color:var(--mut)}
+.tema-prof .tp-rodape .tp-wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tema-prof .tp-rodape b{color:var(--ink)}
+.tema-prof .tp-rodape a{color:var(--mut)}
+
+@media(max-width:640px){
+  .tema-prof .tp-topo-dir{display:none}
+  .tema-prof .tp-hero{padding:28px 0 84px}
+  .tema-prof .tp-hero h1{font-size:32px}
+  .tema-prof .card{padding:18px 16px}
+}
