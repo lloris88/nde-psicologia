@@ -7,6 +7,8 @@ test("disciplinas sem prova ficam de fora", () => {
                   "ESTÁGIO DE NÚCLEO COMUM IV", "ESTÁGIO SUPERVISIONADO BÁSICO VI", "ESTÁGIO SUPERVISIONADOEM PROCESSOS CLÍNICOS II",
                   "ESTÁGIO SUPERVISIONADO EM PROCESSOS INSTITUCIONAIS I", "TÓPICOS INTEGRADOS", "TCC", "TRABALHO DE CONCLUSÃO DE CURSO"]) assert.equal(temProva({disciplina:d}), false, d);
   assert.equal(temProva({disciplina:"NEUROPSICOLOGIA", ead:true}), false, "online");
+  assert.equal(temProva({disciplina:"PSICODIAGNOSTICO", turma:"PSI.M.2026/2.EST.DIR"}), false, "estudo dirigido");
+  assert.equal(temProva({disciplina:"PSICODIAGNOSTICO", turma:"PSI.M.5.2026/2.A"}), true, "turma comum");
 });
 test("disciplinas com prova continuam", () => {
   for(const d of ["PSICOLOGIA SOCIAL", "ESTATÍSTICA APLICADA À PSICOLOGIA", "PSICANÁLISE", "PSICOLOGIA,TRABALHO E ORGANIZAÇÕES",

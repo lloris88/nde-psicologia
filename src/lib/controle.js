@@ -5,6 +5,8 @@ import { strip, nk, tokens } from "./normaliza.js";
     tópicos, TCC e disciplinas online (EAD). */
 export function temProva(t){
   if(t.ead) return false;
+  /* Turmas de estudo dirigido (código com "EST.DIR", ex.: PSI.M.2026/2.EST.DIR) não têm prova. */
+  if(/EST\W*DIR/i.test(t.turma || "")) return false;
   const d = " " + strip(t.disciplina || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ") + " ";
   return !/ (PROJETO|PROJETOS|ESTAGIO|ESTAGIOS|TOPICO|TOPICOS|TCC) /.test(d) && !/ TRABALHO DE CONCLUSAO /.test(d);
 }
