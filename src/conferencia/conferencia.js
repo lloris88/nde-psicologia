@@ -29,7 +29,8 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const fmtN = n => (Math.round(n * 100) / 100).toString().replace(".", ",");
 const titleCase = s => String(s).toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g, x => x.toLowerCase());
 function turnoLetter(s){
-  const k = nk(s);
+  /* aceita horário junto, ex.: "Manhã (10:30)", "Noite - 18h30" */
+  const k = nk(String(s).replace(/\([^)]*\)/g, " ").replace(/\b\d{1,2}\s*(?:[:h]\s*\d{0,2})?\b/gi, " "));
   if(/^(MANHA|MATUTINO|M)$/.test(k)) return "M";
   if(/^(NOITE|NOTURNO|N)$/.test(k)) return "N";
   if(/^(TARDE|VESPERTINO|V|T)$/.test(k)) return "V";
@@ -151,17 +152,27 @@ function parseQuestions(text){
     if(!pm) pm = /^QUEST[ÃA]O\s*\d+\s*[–—:-]\s*(?:valor\s*[:–—-]?\s*)?(\d+(?:[.,]\d+)?)(?!\d)/i.exec(head);
     if(!pm) pm = /^QUEST[ÃA]O\s*\d+\s*[–—:-]?\s*valor\s*[:–—-]?\s*(\d+(?:[.,]\d+)?)/i.exec(head);
     const clean = seg.replace(/C[ÓO]DIGO DA DISCIPLINA[^\n]*?P[áa]gina\s*\d+/gi, " ").replace(/_{3,}/g, " ");
+    /* AJUSTE (dez/2026): alternativas em minúscula ("a) texto") também valem, desde que a questão
+       não esteja no bloco "QUESTÕES DISCURSIVAS" (lá "a) b) c)" são itens da discursiva).
+       Fora de bloco identificado, minúsculas só contam com as 5 letras a–e. */
+    const secs = [...t.slice(0, m.index).matchAll(/QUEST[ÕO]ES\s+(OBJETIVAS|DISCURSIVAS)/gi)];
+    const sec = secs.length ? secs[secs.length - 1][1].toUpperCase() : "";
+    const achar = (txt, re) => [...txt.matchAll(re)];
+    const RE_MAI = /(?:^|[\s\n])\(?([A-H])\s*\)(?=\s)/g, RE_MIN = /(?:^|[\s\n])\(?([a-h])\s*\)(?=\s)/g;
+    const distintas = arr => new Set(arr.map(a => a[1])).size;
+    const mai = achar(seg, RE_MAI), min = achar(seg, RE_MIN);
+    let usarMin = false;
+    if(distintas(mai) < 3 && distintas(min) >= 3 && sec !== "DISCURSIVAS" && (sec === "OBJETIVAS" || distintas(min) >= 5)) usarMin = true;
     const picks = []; let want = 0;
     /* AJUSTE autorizado pela coordenação (dez/2026): aceita alternativas "(A) texto" além de "A) texto",
        e letras em linhas seguidas ("(D)\n(E)") — o espaço depois do ")" não é mais consumido. */
-    for(const a of clean.matchAll(/(?:^|[\s\n])\(?([A-E])\s*\)(?=\s)/g)){
-      if(a[1] === "ABCDE"[want]){ picks.push({i:a.index + a[0].search(/\(?[A-E]/), e:a.index + a[0].length}); want++; }
+    for(const a of clean.matchAll(usarMin ? /(?:^|[\s\n])\(?([a-e])\s*\)(?=\s)/g : /(?:^|[\s\n])\(?([A-E])\s*\)(?=\s)/g)){
+      if(a[1].toUpperCase() === "ABCDE"[want]){ picks.push({i:a.index + a[0].search(/\(?[A-Ea-e]/), e:a.index + a[0].length}); want++; }
     }
     const hd = /^\s*QUEST[ÃA]O\s*\d+\s*(?:\([^)]*\))?\s*[–—-]?/i.exec(clean);
     const stem = clean.slice(hd ? hd[0].length : 0, picks.length ? picks[0].i : clean.length);
     const altTxt = picks.map((p, k) => clean.slice(p.e, k + 1 < picks.length ? picks[k + 1].i : clean.length).trim());
-    const letters = [];
-    for(const a of seg.matchAll(/(?:^|[\s\n])\(?([A-H])\s*\)(?=\s)/g)) letters.push(a[1]);  /* idem: "(A)" ou "A)" */
+    const letters = (usarMin ? min : mai).map(a => a[1].toUpperCase());  /* idem: "(A)" ou "A)" */
     const distinct = [...new Set(letters)];
     const objetiva = distinct.length >= 3;
     qs.push({
@@ -184,7 +195,7 @@ function parseQuestions(text){
   const gabTail = gab >= 0 ? noGrid.slice(noGrid.search(/GABARITO/i)) : "";
   const key = [];
   if(/(?:^|\n)\s*Q?\s*\d{1,2}\s*[-–:.)=]\s*[A-E]\b|\bQ\s*\d{1,2}\s+[A-E]\b/.test(gabTail.slice(0, 900))) key.push("lista de respostas após “Gabarito”");
-  const m1 = /gabarito\s*(?:oficial|comentado)?\s*[:–-]\s*[A-E]\b/i.exec(t) || /(?:resposta|alternativa)\s+correta\s*[:–-]\s*[A-E]\b/i.exec(t) || /\bresp(?:osta)?\.?\s*[:–]\s*[A-E]\)?(?![A-Za-zÀ-ú])/i.exec(t);
+  const m1 = /gabarito[ \t]*(?:oficial|comentado)?[ \t]*[:–-][ \t]*[A-E]\b(?![ \t]*\))/i.exec(t) || /(?:resposta|alternativa)[ \t]+correta[ \t]*[:–-][ \t]*[A-E]\b(?![ \t]*\))/i.exec(t) || /\bresp(?:osta)?\.?[ \t]*[:–][ \t]*[A-E](?![ \t]*\))(?![A-Za-zÀ-ú])/i.exec(t);
   if(m1) key.push("“" + m1[0].replace(/\s+/g, " ").trim() + "”");
   return {qs, gabarito: gab >= 0, gabLines, key, tardia: /CHEGADATARDIA/.test(nk(t)), defPts};
 }
@@ -337,7 +348,7 @@ function analyze(fileName, pdf, rules, override){
   /* Modelo B, C…: aviso para confirmar que há mesmo mais de um modelo e dividir as cópias. */
   const letraModelo = ((H.modelo || "").trim().match(/^[A-Za-z]$/) || [""])[0].toUpperCase();
   if(letraModelo && letraModelo !== "A")
-    add("Cabeçalho", WA, "Modelo diferente de A", "Modelo A", "Modelo " + letraModelo + ((H.copias || "").trim() ? " · " + H.copias.trim() + " cópias" : ""),
+    add("Cabeçalho", WA, "Modelo diferente de A", "Modelo A", "Modelo " + letraModelo + ((H.copias || "").trim() ? " · " + H.copias.trim().replace(/\s*c[óo]pias?\s*$/i, "") + " cópias" : ""),
       "Você está enviando o modelo " + letraModelo + ", e não o modelo A! Confirme se esta turma vai ter mesmo mais de um modelo de prova. " +
       "Atenção à quantidade de cópias: divida o número de alunos da turma entre os modelos. Por exemplo, numa turma de 80 alunos com modelos A e B, são 40 cópias de cada modelo (e não 80 de cada).");
 
