@@ -26,6 +26,7 @@ export const CATEGORIAS = {
   "Valor de cada discursiva": ["discursiva_abaixo_minimo", "Discursiva abaixo do mínimo"],
   "Numeração das questões": ["numeracao", "Numeração das questões"],
   "Soma das questões": ["soma_pontos", "Soma dos pontos"],
+  "Valor das questões": ["questao_sem_valor", "Questão sem valor"],
   "Questões repetidas": ["questoes_repetidas", "Questões repetidas"],
   "Alternativas repetidas": ["alternativas_repetidas", "Alternativas repetidas"],
   "Alternativas das objetivas": ["alternativas_a_e", "Alternativas fora de A–E"],

@@ -413,8 +413,11 @@ function analyze(fileName, pdf, rules, override){
     add(G, seqOk ? OK : ER, "Numeração das questões", "1, 2, 3…", Q.qs.map(q => q.n).join(", "), seqOk ? "" : "Numeração fora de sequência ou repetida.");
     /* pontos */
     const falta = Q.qs.filter(q => q.pontos == null);
-    /* REGRA dez/2026: não ter o valor em cada questão não é erro nem aviso (pode estar por bloco). */
-    if(falta.length) add(G, IN, "Pontuação por questão", "Valor em cada questão ou por bloco", "Não li o valor de " + falta.map(q => "Q" + q.n).join(", "), "Não é pendência. A soma não pôde ser conferida.");
+    /* REGRA dez/2026 (revista): questão sem valor — nem na própria questão nem no título do bloco — é AVISO.
+       Vale qualquer combinação: valor em cada questão, "QUESTÕES OBJETIVAS (2,5 cada)", ou misturado. */
+    if(falta.length) add(G, WA, "Valor das questões", "Valor em cada questão ou no título do bloco",
+      "Sem valor: " + falta.map(q => "Q" + String(q.n).padStart(2, "0")).join(", "),
+      "Não encontrei o valor " + (falta.length > 1 ? "dessas questões" : "dessa questão") + ". Escreva o valor na própria questão, ex.: “(2,5 pontos)”, ou uma vez só no título do bloco, ex.: “QUESTÕES OBJETIVAS (2,5 pontos cada)”. Sem isso, a soma da prova não pode ser conferida.");
     const soma = Q.qs.reduce((s, q) => s + (q.pontos || 0), 0);
     if(!falta.length){
       if(H.valor != null) add(G, Math.abs(soma - H.valor) < 1e-9 ? OK : ER, "Soma das questões", fmtN(H.valor) + " pontos (valor do cabeçalho)", fmtN(soma) + " pontos", "");
