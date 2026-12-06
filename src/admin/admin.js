@@ -7,6 +7,7 @@ import { linhasDaPlanilha, paraBanco } from "../lib/planilha.js";
 import { calcularDesempenho, evolucao } from "../lib/desempenho.js";
 import { ROTULO_CATEGORIA } from "../lib/categorias.js";
 import { tabelaOrdenavel, baixarCSV } from "../lib/tabela.js";
+import { temProva, chaveControle, nomeProprio, COLUNA_DO_TIPO } from "../lib/controle.js";
 
 const $ = id => document.getElementById(id);
 const TIPO_NOME = {TESTE:"Teste", N1:"N1", N2:"N2", "2CHN1":"2ª Ch. N1", "2CHN2":"2ª Ch. N2", EXAMEFINAL:"Exame Final", INDEFINIDO:"Não identificado"};
@@ -24,7 +25,7 @@ async function iniciar(){
 function mostrar(logado){
   $("telaLogin").classList.toggle("hide", logado);
   $("telaAdmin").classList.toggle("hide", !logado);
-  if(logado) abrirAba("semestre"); else $("senha").focus();
+  if(logado) abrirAba("controle"); else $("senha").focus();
 }
 $("formLogin").onsubmit = async e => {
   e.preventDefault();
@@ -44,10 +45,148 @@ function abrirAba(nome){
   document.querySelectorAll("#abas [data-aba]").forEach(b => b.classList.toggle("ativa", b.dataset.aba === nome));
   document.querySelectorAll("[data-painel]").forEach(p => p.classList.toggle("hide", p.dataset.painel !== nome));
   if(nome === "semestre") carregarSemestres();
+  if(nome === "controle") prepararControle();
   if(nome === "conferencias" && !carregadas.conf){ carregadas.conf = true; prepararConferencias(); }
   if(nome === "desempenho") prepararDesempenho();
 }
 document.querySelectorAll("#abas [data-aba]").forEach(b => b.onclick = () => abrirAba(b.dataset.aba));
+
+/* ================= controle de envios para a impressão ================= */
+async function copiar(texto, botao){
+  try{ await navigator.clipboard.writeText(texto); }
+  catch(e){ const t = document.createElement("textarea"); t.value = texto; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  const antes = botao.textContent; botao.textContent = "Copiado!"; botao.classList.add("copiado");
+  setTimeout(() => { botao.textContent = antes; botao.classList.remove("copiado"); }, 1400);
+}
+// qualquer botão com data-copiar="id" copia o texto do elemento; com data-texto copia o próprio texto
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-copiar], button[data-texto]");
+  if(!b) return;
+  copiar(b.dataset.texto != null ? b.dataset.texto : $(b.dataset.copiar).textContent, b);
+});
+
+let PERFIL = {nome:"", matricula:"", email:""};
+async function carregarPerfil(){
+  const {data, error} = await sb.from("perfil").select("nome, matricula, email").eq("id", 1).maybeSingle();
+  if(error){ $("msgPerfil").innerHTML = `<span class="err">${esc(error.message)}</span>`; return; }
+  PERFIL = data || PERFIL;
+  $("pNome").textContent = PERFIL.nome || "—"; $("pMat").textContent = PERFIL.matricula || "—"; $("pEmail").textContent = PERFIL.email || "—";
+}
+$("btnEditarPerfil").onclick = () => {
+  $("eNome").value = PERFIL.nome; $("eMat").value = PERFIL.matricula; $("eEmail").value = PERFIL.email;
+  $("perfilVer").classList.add("hide"); $("perfilForm").classList.remove("hide"); $("msgPerfil").textContent = "";
+};
+$("btnCancelarPerfil").onclick = () => { $("perfilForm").classList.add("hide"); $("perfilVer").classList.remove("hide"); };
+$("perfilForm").onsubmit = async e => {
+  e.preventDefault();
+  const novo = {id:1, nome:$("eNome").value.trim(), matricula:$("eMat").value.trim(), email:$("eEmail").value.trim(), atualizado_em:new Date().toISOString()};
+  const {error} = await sb.from("perfil").upsert(novo);
+  if(error){ $("msgPerfil").innerHTML = `<span class="err">Não consegui salvar: ${esc(error.message)}</span>`; return; }
+  $("perfilForm").classList.add("hide"); $("perfilVer").classList.remove("hide");
+  $("msgPerfil").innerHTML = `<span class="pill ok">Dados salvos</span>`;
+  carregarPerfil();
+};
+
+const COLS_ENVIO = [["N1", "N1"], ["N2", "N2"], ["2CH", "2ª chamada"], ["EX", "Exame final"]];
+let CTRL = [], MARCAS = new Map(), CONFERIDAS = new Set(), estCtrl = {chave:"professor", desc:false}, ctrlFiltradas = [];
+const chaveMarca = (k, tipo) => k + "#" + tipo;
+const quando = ts => new Date(ts).toLocaleDateString("pt-BR");
+
+async function prepararControle(){
+  carregarPerfil();
+  if(!SEMESTRES.length) await carregarSemestres();
+  if(!$("cSem").options.length){
+    const sel = $("cSem"), ativo = SEMESTRES.find(x => x.ativo);
+    sel.innerHTML = SEMESTRES.map(x => `<option value="${x.id}">${esc(x.rotulo)}${x.ativo ? " (ativo)" : ""}</option>`).join("");
+    if(ativo) sel.value = ativo.id;
+    sel.onchange = carregarControle;
+    ["cBusca", "cTurno", "cMostrar"].forEach(id => $(id).oninput = filtrarControle);
+    $("btnCsvControle").onclick = () => baixarCSV("controle_envios.csv", COL_CTRL_CSV, estCtrl.linhasVisiveis || ctrlFiltradas);
+    $("tabControle").onchange = marcarEnvio;
+  }
+  carregarControle();
+}
+
+async function carregarControle(){
+  const semId = +$("cSem").value;
+  if(!semId){ $("tabControle").innerHTML = `<p class="note">Cadastre um semestre na aba “Semestre”.</p>`; return; }
+  $("resumoControle").textContent = "Carregando…";
+  const [t, m, conf] = await Promise.all([
+    sb.from("turmas").select("turma, professor, disciplina, cod_disciplina, id_turma_disc, turno, ead").eq("semestre_id", semId).range(0, 4999),
+    sb.from("controle_envios").select("chave, tipo, enviado_em").eq("semestre_id", semId).range(0, 9999),
+    buscarTodas(semId).catch(() => [])
+  ]);
+  if(t.error || m.error){ $("resumoControle").innerHTML = `<span class="err">${esc((t.error || m.error).message)}</span>`; return; }
+  const vistos = new Map();
+  for(const r of t.data){
+    if(!temProva(r) || !r.professor) continue;
+    const k = chaveControle(r.turma, r.disciplina, r.professor);
+    if(!vistos.has(k)) vistos.set(k, {chave:k, professor:nomeProprio(r.professor), disciplina:nomeProprio(r.disciplina),
+      codigo:r.cod_disciplina || r.id_turma_disc, turma:r.turma, turno:r.turno});
+  }
+  CTRL = [...vistos.values()];
+  MARCAS = new Map(m.data.map(x => [chaveMarca(x.chave, x.tipo), x.enviado_em]));
+  CONFERIDAS = new Set(conf.filter(c => c.sem_pendencias && COLUNA_DO_TIPO[c.tipo_avaliacao])
+    .map(c => chaveMarca(chaveControle(c.turma, c.disciplina, c.professor), COLUNA_DO_TIPO[c.tipo_avaliacao])));
+  const turnos = [...new Set(CTRL.map(r => r.turno).filter(Boolean))].sort();
+  const tSel = $("cTurno"), atual = tSel.value;
+  tSel.innerHTML = `<option value="">Todos</option>` + turnos.map(x => `<option>${esc(x)}</option>`).join("");
+  tSel.value = turnos.includes(atual) ? atual : "";
+  filtrarControle();
+}
+
+function filtrarControle(){
+  const q = nk($("cBusca").value), tu = $("cTurno").value, falta = $("cMostrar").value;
+  ctrlFiltradas = CTRL.filter(r =>
+    (!q || nk(r.professor + r.disciplina + r.turma + r.codigo).includes(q)) && (!tu || r.turno === tu) &&
+    (!falta || !MARCAS.has(chaveMarca(r.chave, falta))));
+  desenharControle();
+}
+
+const celulaEnvio = (r, tipo) => {
+  const k = chaveMarca(r.chave, tipo), ts = MARCAS.get(k);
+  return `<label title="${ts ? "Enviada em " + quando(ts) : "Marcar como enviada"}"><input type="checkbox" data-k="${esc(r.chave)}" data-t="${tipo}" ${ts ? "checked" : ""}></label>` +
+    (ts ? `<span class="quando">${quando(ts)}</span>` : "") + (CONFERIDAS.has(k) ? `<span class="conf">✓ conferida</span>` : "");
+};
+const nomeCopiavel = campo => r => `<span class="nomecp"><span>${esc(r[campo])}</span><button class="mini" data-texto="${esc(r[campo])}">Copiar</button></span>`;
+const COL_CTRL = [
+  {chave:"professor", titulo:"Professor", html:nomeCopiavel("professor")},
+  {chave:"disciplina", titulo:"Disciplina", html:nomeCopiavel("disciplina")},
+  {chave:"turma", titulo:"Turma"},
+  {chave:"turno", titulo:"Turno"},
+  ...COLS_ENVIO.map(([tipo, titulo]) => ({chave:"env_" + tipo, titulo, ordem:r => MARCAS.has(chaveMarca(r.chave, tipo)) ? 1 : 0, html:r => celulaEnvio(r, tipo)}))
+];
+const COL_CTRL_CSV = [
+  {chave:"professor", titulo:"Professor"}, {chave:"disciplina", titulo:"Disciplina"}, {chave:"codigo", titulo:"Código"},
+  {chave:"turma", titulo:"Turma"}, {chave:"turno", titulo:"Turno"},
+  ...COLS_ENVIO.map(([tipo, titulo]) => ({chave:"env_" + tipo, titulo, csv:r => { const ts = MARCAS.get(chaveMarca(r.chave, tipo)); return ts ? "Enviada " + quando(ts) : ""; }}))
+];
+
+function desenharControle(){
+  estCtrl = tabelaOrdenavel($("tabControle"), COL_CTRL, ctrlFiltradas, {chave:estCtrl.chave, desc:estCtrl.desc});
+  $("tabControle").querySelectorAll("td").forEach(td => { if(td.querySelector("input[data-t]")) td.classList.add("envio"); });
+  const tot = CTRL.length;
+  $("resumoControle").textContent = `${ctrlFiltradas.length} de ${tot} provas na lista · Enviadas: ` +
+    COLS_ENVIO.map(([tipo, titulo]) => `${titulo} ${CTRL.filter(r => MARCAS.has(chaveMarca(r.chave, tipo))).length}/${tot}`).join(" · ");
+}
+
+async function marcarEnvio(e){
+  const cb = e.target;
+  if(!cb.matches("input[data-t]")) return;
+  const semId = +$("cSem").value, chave = cb.dataset.k, tipo = cb.dataset.t, k = chaveMarca(chave, tipo);
+  cb.disabled = true;
+  let error;
+  if(cb.checked){
+    const r = await sb.from("controle_envios").insert({semestre_id:semId, chave, tipo}).select("enviado_em").single();
+    error = r.error && !/duplicate/i.test(r.error.message) ? r.error : null;
+    if(!error) MARCAS.set(k, r.data ? r.data.enviado_em : new Date().toISOString());
+  } else {
+    ({error} = await sb.from("controle_envios").delete().eq("semestre_id", semId).eq("chave", chave).eq("tipo", tipo));
+    if(!error) MARCAS.delete(k);
+  }
+  if(error){ cb.checked = !cb.checked; cb.disabled = false; alert("Não consegui salvar a marcação: " + error.message); return; }
+  if($("cMostrar").value) filtrarControle(); else desenharControle();
+}
 
 /* ================= semestres ================= */
 let SEMESTRES = [];

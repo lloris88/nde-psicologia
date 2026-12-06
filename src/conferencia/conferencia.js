@@ -3,6 +3,7 @@
    Mudanças: dados da turma vêm do Supabase (RPC buscar_turma) em vez do PACOTE embutido;
    cada conferência é registrada (RPC registrar_conferencia) e o relatório ganha o protocolo. */
 import { campusConfere } from "../lib/campus.js";
+import { nomeProprio } from "../lib/controle.js";
 import "./estilo.css";
 import * as pdfjs from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.js?url";
@@ -572,7 +573,12 @@ function render(){
 function reportText(p){
   const A = p.A, reg = p.reg, s = situacao(p);
   const prot = PROTOCOLO_NO_RELATORIO && reg && reg.estado === "ok" ? "Protocolo: " + reg.protocolo : null;
-  if(s.semPendencias) return ["Sem pendências", "Aplicação: " + (A.H.data || "data não informada"), prot].filter(Boolean).join("\n");
+  if(s.semPendencias){
+    /* Nome do professor e da disciplina vêm da PLANILHA (grafia oficial), para copiar no formulário da impressão. */
+    const prof = nomeProprio((A.row && A.row.prof) || A.H.prof || ""), disc = nomeProprio((A.row && A.row.disc) || A.H.discNome || "");
+    return ["Sem pendências", "Aplicação: " + (A.H.data || "data não informada"),
+            "Professor: " + (prof || "não informado"), "Disciplina: " + (disc || "não informada"), prot].filter(Boolean).join("\n");
+  }
   const L = ["RELATÓRIO DE CONFERÊNCIA — " + A.fileName, ""];
   const bad = s.erros, warn = s.pendentes;
   L.push(bad.length ? "DISCREPÂNCIAS (" + bad.length + "):" : "Nenhuma discrepância encontrada.");

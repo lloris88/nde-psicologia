@@ -24,7 +24,8 @@
   <div class="topo">
     <h1>Área da coordenação</h1>
     <nav id="abas">
-      <button data-aba="semestre" class="ativa">Semestre</button>
+      <button data-aba="controle" class="ativa">Controle de envios</button>
+      <button data-aba="semestre">Semestre</button>
       <button data-aba="conferencias">Conferências recebidas</button>
       <button data-aba="desempenho">Desempenho dos professores</button>
       <button data-aba="conta">Senha</button>
@@ -32,8 +33,46 @@
     </nav>
   </div>
 
+  <!-- ===== Controle de envios para a impressão ===== -->
+  <div data-painel="controle">
+    <section class="card">
+      <h2>Meus dados para o formulário</h2>
+      <div id="perfilVer" class="copiaveis">
+        <div class="copiavel"><span class="rot">Nome completo</span><b id="pNome">…</b><button class="mini" data-copiar="pNome">Copiar</button></div>
+        <div class="copiavel"><span class="rot">Matrícula</span><b id="pMat">…</b><button class="mini" data-copiar="pMat">Copiar</button></div>
+        <div class="copiavel"><span class="rot">E-mail</span><b id="pEmail">…</b><button class="mini" data-copiar="pEmail">Copiar</button></div>
+        <p class="note"><button class="mini" id="btnEditarPerfil">Editar meus dados</button></p>
+      </div>
+      <form id="perfilForm" class="row2 hide">
+        <label class="f">Nome completo<input type="text" id="eNome" maxlength="200"></label>
+        <label class="f">Matrícula<input type="text" id="eMat" maxlength="60"></label>
+        <label class="f">E-mail<input type="text" id="eEmail" maxlength="200"></label>
+        <button class="pri" type="submit" style="align-self:flex-end">Salvar</button>
+        <button type="button" id="btnCancelarPerfil" style="align-self:flex-end">Cancelar</button>
+      </form>
+      <p id="msgPerfil" class="note"></p>
+    </section>
+
+    <section class="card">
+      <h2>Envios para a impressão</h2>
+      <p class="note">A lista é montada sozinha a partir da planilha de turmas de cada semestre. Ficam de fora as disciplinas sem prova: projetos (extensão, pesquisa…), estágios, tópicos e disciplinas online. Marque a caixa quando enviar a prova daquela avaliação; a marcação é salva na hora. “✓ conferida” indica que o professor já obteve “Sem pendências” no site para aquela avaliação.</p>
+      <div class="filtros">
+        <label class="f">Semestre<select id="cSem"></select></label>
+        <label class="f">Buscar professor, disciplina ou turma<input type="text" id="cBusca"></label>
+        <label class="f">Turno<select id="cTurno"><option value="">Todos</option></select></label>
+        <label class="f">Mostrar<select id="cMostrar">
+          <option value="">Todas</option>
+          <option value="N1">Falta enviar N1</option><option value="N2">Falta enviar N2</option>
+          <option value="2CH">Falta enviar 2ª chamada</option><option value="EX">Falta enviar Exame final</option>
+        </select></label>
+      </div>
+      <div class="tools"><button id="btnCsvControle">Exportar CSV</button><span id="resumoControle" class="note"></span></div>
+    </section>
+    <div id="tabControle"></div>
+  </div>
+
   <!-- ===== Semestre (antigo Gerador do semestre) ===== -->
-  <div data-painel="semestre">
+  <div data-painel="semestre" class="hide">
     <section class="card">
       <h2>Semestres cadastrados</h2>
       <div id="listaSemestres"><p class="note">Carregando…</p></div>

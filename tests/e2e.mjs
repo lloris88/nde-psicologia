@@ -10,6 +10,8 @@ import fs from "node:fs";
 
 const BASE = process.env.BASE_URL || "http://localhost:4173/conferencia-provas/";
 const info = JSON.parse(fs.readFileSync("tests/dados/info.json", "utf8"));
+import { nomeProprio } from "../src/lib/controle.js";
+info.prof_titulo = nomeProprio(info.prof); info.disc_titulo = nomeProprio(info.disc);
 const ok = (cond, msg) => { console.log((cond ? "ok     " : "FALHOU ") + msg); if(!cond) process.exitCode = 1; };
 
 const browser = await chromium.launch();
@@ -64,8 +66,8 @@ ok(r1.reg.estado === "ok" && r1.reg.tentativa === 1, "1º envio = Tentativa 1 ("
 ok(r2.reg.tentativa === 2 && r3.reg.tentativa === 3, "reenvios incrementam a tentativa (2 e 3)");
 ok(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(r1.reg.protocolo), "protocolo no formato XXXX-XXXX");
 ok(r1.txt.includes("DISCREPÂNCIAS") && r1.txt.trim().endsWith("Protocolo: " + r1.reg.protocolo), "relatório com pendências lista erros e termina com o protocolo");
-ok(r2.txt === `Sem pendências\nAplicação: ${info.data_certa}\nProtocolo: ${r2.reg.protocolo}`, "relatório sem pendências exato (NDE desmarcado):\n" + r2.txt.replace(/^/gm, "          "));
-ok(r3.txt === `Sem pendências\nAplicação: ${info.data_certa}\nProtocolo: ${r3.reg.protocolo}`, "NDE MARCADO continua “Sem pendências”");
+ok(r2.txt === `Sem pendências\nAplicação: ${info.data_certa}\nProfessor: ${info.prof_titulo}\nDisciplina: ${info.disc_titulo}\nProtocolo: ${r2.reg.protocolo}`, "relatório sem pendências exato (NDE desmarcado):\n" + r2.txt.replace(/^/gm, "          "));
+ok(r3.txt === `Sem pendências\nAplicação: ${info.data_certa}\nProfessor: ${info.prof_titulo}\nDisciplina: ${info.disc_titulo}\nProtocolo: ${r3.reg.protocolo}`, "NDE MARCADO continua “Sem pendências”");
 ok(r1.nde.length === 1 && r1.nde[0].nivel === "in" && r2.nde[0].nivel === "in" && r3.nde[0].nivel === "in", "“Validado pelo NDE” aparece só como INFO nas 3 versões");
 ok(await prof.evaluate(() => window.__test.PDFS[0].A.checks.some(c => c.item === "Nome do arquivo" && c.nivel === "wa")), "aviso detectado: Nome do arquivo fora do padrão");
 ok(!r1.erros.includes("Validado pelo NDE"), "NDE marcado não entra nos erros");
@@ -83,7 +85,7 @@ ok(!(await prof.evaluate(() => window.__test.PDFS[3].reg)), "com avisos em abert
 for(let k = 0; k < av4.length; k++) await prof.locator("#results .revisao button.pri").first().click();
 await prof.waitForFunction(() => window.__test.PDFS[3].reg && window.__test.PDFS[3].reg.estado === "ok", null, {timeout:15000});
 const r4 = await prof.evaluate(() => ({reg:window.__test.PDFS[3].reg, txt:window.__test.reportText(window.__test.PDFS[3])}));
-ok(r4.txt === `Sem pendências\nAplicação: ${info.data_certa}\nProtocolo: ${r4.reg.protocolo}`, "avisos mantidos pelo professor → “Sem pendências”");
+ok(r4.txt === `Sem pendências\nAplicação: ${info.data_certa}\nProfessor: ${info.prof_titulo}\nDisciplina: ${info.disc_titulo}\nProtocolo: ${r4.reg.protocolo}`, "avisos mantidos pelo professor → “Sem pendências”");
 const c4 = reqs.filter(q => q.url.includes("registrar_conferencia")).map(q => JSON.parse(q.body).payload).pop();
 ok(c4.avisos_ignorados.includes("sem_espaco_resposta") && c4.avisos_ignorados.includes("varios_codigos_turma") && c4.qtd_avisos === 0, "registro guarda os avisos mantidos: " + c4.avisos_ignorados.join(", "));
 await prof.setInputFiles("#fileP", {name:info.nome_ok, mimeType:"application/pdf", buffer:fs.readFileSync("tests/dados/v5/" + info.nome_ok)});

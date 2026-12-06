@@ -11,8 +11,8 @@ espera_bloqueio(){ # descricao, codigo
   elif [[ "$2" =~ ^2 ]]; then echo "FALHOU? $1 -> HTTP $2 (lista vazia, mas deveria negar)"; falhas=$((falhas+1));
   else echo "ok      $1 -> HTTP $2 bloqueado"; fi
 }
-declare -A COL=([semestres]=rotulo [turmas]=turma [conferencias]=professor)
-for t in semestres turmas conferencias; do
+declare -A COL=([semestres]=rotulo [turmas]=turma [conferencias]=professor [controle_envios]=tipo [perfil]=nome)
+for t in semestres turmas conferencias controle_envios perfil; do
   c=$(req "$U/rest/v1/$t?select=*"); espera_bloqueio "ler $t" "$c"
   c=$(req -X POST "$U/rest/v1/$t" -d '{}'); espera_bloqueio "inserir em $t" "$c"
   c=$(req -X PATCH "$U/rest/v1/$t?id=gt.0" -d "{\"${COL[$t]}\":\"invasor\"}"); espera_bloqueio "alterar $t" "$c"
