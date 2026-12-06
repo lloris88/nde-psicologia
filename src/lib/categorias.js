@@ -34,6 +34,7 @@ export const CATEGORIAS = {
   "Gabarito (respostas) na prova": ["gabarito_na_prova", "Gabarito na prova"],
   "Nome do arquivo": ["nome_arquivo", "Nome do arquivo"],
   "Logo da instituição": ["logo_azul", "Logo azul (modelo antigo)"],
+  "Modelo do cabeçalho": ["cabecalho_antigo", "Cabeçalho antigo"],
   "Espaço para resposta": ["sem_espaco_resposta", "Sem espaço para a resposta"],
   "Itens da discursiva": ["itens_discursiva_numerados", "Itens da discursiva numerados (1, 2) em vez de a), b)"],
   "Mais de um código de turma": ["varios_codigos_turma", "Mais de um código de turma"],

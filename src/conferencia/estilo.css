@@ -62,3 +62,5 @@ tr.mantido td{opacity:.7}
 .copiar-nome{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
 .copiar-nome button{padding:4px 12px;font-size:13px}
 .copiar-nome .note{flex-basis:100%;margin:0}
+.btn-modelo{display:inline-block;padding:6px 14px;border-radius:8px;background:var(--pri,#d31c5b);color:#fff;text-decoration:none;font-weight:600;font-size:13px}
+.btn-modelo:hover{filter:brightness(.92)}

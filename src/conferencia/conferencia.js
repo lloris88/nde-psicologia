@@ -118,7 +118,7 @@ function parseHeader(text){
     return flat.slice(p.end, stop).trim().replace(/^[:\s]+/, "");
   };
   const boxes = seg => [...seg.matchAll(/([☐☒☑✔✓✅])\s*([^☐☒☑✔✓✅]*)/g)].map(m => ({checked:m[1] !== "☐", text:m[2].trim().replace(/\s+l$/, "").trim()}));
-  const h = {found: Object.keys(pos).length};
+  const h = {found: Object.keys(pos).length, rotulos: Object.keys(pos)};
   for(const k of ["campus","curso","discNome","discCod","prof","turma","turno","data","modelo","copias","aluno","matric"]) h[k] = val(k);
   h.turmaRaw = h.turma || ""; h.discCodRaw = h.discCod || "";   /* NOVO: texto original, para achar mais de um código */
   h.turma = (h.turma || "").replace(/\s+/g, "");
@@ -314,6 +314,17 @@ function analyze(fileName, pdf, rules, override){
     add("Cabeçalho", tipo ? OK : WA, "Tipo de avaliação", "Uma opção marcada", marcados[0].text, tipo ? (marcados[0].pintada ? "Caixa pintada (identificada pela imagem da prova)." : "") : "Tipo não reconhecido; regras de formato e valor não foram aplicadas.");
   }
 
+  /* Cabeçalho antigo: sem os campos "Código da turma" e "Turno", ou com as caixas AV1 / AV2 / AVS. */
+  const rot = H.rotulos || [];
+  const caixaAVS = (H.tipos || []).some(b => /^AVS$|AVS$/.test(nk(b.text)));
+  if((!rot.includes("turma") && !rot.includes("turno") && rot.length >= 4) || caixaAVS){
+    const faltam = ["turma", "turno"].filter(k => !rot.includes(k)).map(k => k === "turma" ? "Código da turma" : "Turno");
+    checks.push({grupo:"Cabeçalho", nivel:ER, item:"Modelo do cabeçalho", esperado:"Cabeçalho atual da prova",
+      encontrado:"Cabeçalho antigo" + (faltam.length ? " (sem " + faltam.join(" e ") + ")" : "") + (caixaAVS ? " · caixas AV1 / AV2 / AVS" : ""),
+      detalhe:"Você está usando o modelo antigo do cabeçalho. Use o modelo atual" + (MODELO_URL ? ", que pode ser baixado no botão abaixo." : ", disponível com a coordenação."),
+      baixarModelo:true});
+  }
+
   /* NOVO: mais de um código de turma/disciplina (turmas misturadas): aponta como aviso, mas aceita. */
   const turmasCab = separarCodigos(H.turmaRaw), discsCab = separarCodigos(H.discCodRaw);
   const existeTurma = c => SHEET && SHEET.rows.some(r => nk(r.turma) === nk(c));
@@ -426,7 +437,7 @@ function analyze(fileName, pdf, rules, override){
   /* NOVO: logo azul (modelo antigo) é ERRO. Cor medida na faixa superior da 1ª página. */
   if(pdf.visual && pdf.visual.logo){
     const cor = pdf.visual.logo.cor;
-    if(cor === "azul") add("Cabeçalho", ER, "Logo da instituição", "Logo atual da Afya Unigranrio (vermelha)", "Logo azul", "A logo azul é do modelo antigo. Use o cabeçalho atual.");
+    if(cor === "azul"){ add("Cabeçalho", ER, "Logo da instituição", "Logo atual da Afya Unigranrio (vermelha)", "Logo azul", "A logo azul é do modelo antigo. Use o cabeçalho atual" + (MODELO_URL ? ", que pode ser baixado no botão abaixo." : ".")); checks[checks.length - 1].baixarModelo = true; }
     else if(cor === "vermelha") add("Cabeçalho", OK, "Logo da instituição", "Logo atual da Afya Unigranrio (vermelha)", "Logo vermelha", "");
   }
 
@@ -621,6 +632,10 @@ function regHtml(reg){
 /* Botão para copiar o nome sugerido do arquivo (sem o ".pdf", que o arquivo já tem). */
 /* Texto do aviso: se o professor respondeu "Não" a uma pergunta, mostra a orientação (seNao). */
 const detalheDe = (p, c) => (c.seNao && p.corrigir && p.corrigir.has(chaveAviso(c))) ? c.seNao : c.detalhe;
+/* Modelo atual do cabeçalho para download (arquivo em public/modelo/). Vazio enquanto o arquivo não existir. */
+const MODELO_ARQUIVO = "";   // ex.: "modelo/cabecalho-prova.docx"
+const MODELO_URL = MODELO_ARQUIVO ? import.meta.env.BASE_URL + MODELO_ARQUIVO : "";
+const botaoModelo = c => c.baixarModelo && MODELO_URL ? `<div class="copiar-nome"><a class="btn-modelo" href="${esc(MODELO_URL)}" download>Baixar o modelo atual do cabeçalho</a></div>` : "";
 const botaoCopiarNome = nome => nome ? `<div class="copiar-nome"><code class="name">${esc(nome)}</code><button type="button" data-copiar-nome="${esc(nome)}">Copiar nome</button><span class="note">Depois, clique com o botão direito no arquivo → Renomear → cole (Ctrl + V).</span></div>` : "";
 
 function revisaoHtml(p, idx, s){
@@ -667,7 +682,7 @@ function render(){
         const acao = c.nivel !== "wa" || p.reg ? (mant ? `<div class="d">Mantido pelo professor.</div>` : "")
           : mant ? `<div class="d">Mantido assim. <button class="mini" data-desfazer="${idx}" data-k="${esc(chaveAviso(c))}">Desfazer</button></div>`
           : `<div class="d"><button class="mini" data-manter="${idx}" data-k="${esc(chaveAviso(c))}">${esc(c.sim || "Manter assim")}</button></div>`;
-        html += `<tr${mant ? ' class="mantido"' : ""}><td><span class="pill ${mant ? "in" : c.nivel}">${mant ? "MANTIDO" : LAB[c.nivel]}</span></td><td class="k">${esc(c.item)}</td><td>${esc(c.esperado)}</td><td>${esc(c.encontrado)}${detalheDe(p, c) ? `<div class="d">${esc(detalheDe(p, c))}</div>` : ""}${acao}</td></tr>`;
+        html += `<tr${mant ? ' class="mantido"' : ""}><td><span class="pill ${mant ? "in" : c.nivel}">${mant ? "MANTIDO" : LAB[c.nivel]}</span></td><td class="k">${esc(c.item)}</td><td>${esc(c.esperado)}</td><td>${esc(c.encontrado)}${detalheDe(p, c) ? `<div class="d">${esc(detalheDe(p, c))}</div>` : ""}${botaoModelo(c)}${acao}</td></tr>`;
       }
       html += "</table>";
     }
@@ -712,6 +727,7 @@ function reportText(p){
   const bad = s.erros, warn = s.pendentes;
   L.push(bad.length ? "DISCREPÂNCIAS (" + bad.length + "):" : "Nenhuma discrepância encontrada.");
   bad.forEach(c => L.push("- " + c.item + ": esperado " + c.esperado + " | encontrado " + c.encontrado + (c.detalhe ? " (" + c.detalhe + ")" : "")));
+  if(MODELO_URL && bad.some(c => c.baixarModelo)) L.push("", "Modelo atual do cabeçalho: " + new URL(MODELO_URL, location.href).href);
   if(warn.length){ L.push("", "AVISOS:"); warn.forEach(c => L.push("- " + c.item + ": " + c.encontrado + (detalheDe(p, c) ? " (" + detalheDe(p, c) + ")" : ""))); }
   if(A.sug) L.push("", "Nome sugerido: " + A.sug + ".pdf");
   if(prot) L.push("", prot);
