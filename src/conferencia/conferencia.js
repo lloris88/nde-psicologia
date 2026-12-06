@@ -199,8 +199,33 @@ function parseQuestions(text){
   });
   const gabLines = gab >= 0 ? [...t.slice(gab).matchAll(/Q\s*(\d+)\s+A\s+B\s+C\s+D\s+E/g)].length : 0;
   /* NOVO (regras dez/2026): valor por bloco, ex.: "QUESTÕES OBJETIVAS (2,5 cada)" e "QUESTÕES DISCURSIVAS (5 cada)". */
-  const bloco = nome => { const b = new RegExp("QUEST(?:ÕES|OES)\\s+" + nome + "[^\\n\\d]{0,25}?(\\d+(?:[.,]\\d+)?)\\s*(?:pontos?|pts?\\.?)?\\s*cada", "i").exec(t); return b ? parseFloat(b[1].replace(",", ".")) : null; };
-  const vObj = bloco("OBJETIVAS"), vDis = bloco("DISCURSIVAS");
+  /* Valor por bloco: "QUESTÕES OBJETIVAS (2,5 cada)", "(2,5 pontos cada)", "(Valor - 6 pontos cada)"
+     e também sem "cada": "QUESTÕES OBJETIVAS (Valor 2,5)". Sem "cada", o número pode ser o valor de cada
+     questão ou o total do bloco: fica a leitura cuja soma bate com o valor da avaliação. */
+  const bloco = nome => {
+    const b = new RegExp("QUEST(?:ÕES|OES)\\s+" + nome + "([^\\n\\d]{0,25}?)(\\d+(?:[.,]\\d+)?)\\s*(?:pontos?|pts?\\.?)?\\s*(cada)?", "i").exec(t);
+    if(!b) return null;
+    const v = parseFloat(b[2].replace(",", "."));
+    if(b[3]) return {v, cada:true};
+    return /\(|valor/i.test(b[1]) ? {v, cada:false} : null;
+  };
+  const bObj = bloco("OBJETIVAS"), bDis = bloco("DISCURSIVAS");
+  const precisa = tipo => qs.filter(q => q.tipo === tipo && (q.pontos == null || q.herdado));
+  const opcoes = (b, tipo) => {
+    const n = precisa(tipo).length;
+    if(!b || !n) return [null];
+    return b.cada ? [b.v] : [b.v, b.v / n];
+  };
+  const totalM = /valor\s+da\s+avalia[çc][ãa]o\s*:?\s*(\d+(?:[.,]\d+)?)/i.exec(t);
+  const total = totalM ? parseFloat(totalM[1].replace(",", ".")) : null;
+  const fixos = qs.filter(q => q.pontos != null && !q.herdado).reduce((a, q) => a + q.pontos, 0);
+  let vObj = opcoes(bObj, "objetiva")[0], vDis = opcoes(bDis, "discursiva")[0];
+  if(total != null){
+    achar: for(const o of opcoes(bObj, "objetiva")) for(const d of opcoes(bDis, "discursiva")){
+      const soma = fixos + (o || 0) * precisa("objetiva").length + (d || 0) * precisa("discursiva").length;
+      if(Math.abs(soma - total) < 1e-6){ vObj = o; vDis = d; break achar; }
+    }
+  }
   for(const q of qs){ const v = q.tipo === "objetiva" ? vObj : vDis; if(v != null && (q.pontos == null || q.herdado)){ q.pontos = v; q.herdado = true; } }
   const sumPat = /quest(?:ões|oes|ão|ao)\s*(\d{1,2})\s*(?:(?:a|à|até|-|–)\s*(\d{1,2})|e\s*(\d{1,2}))?\s*[:\-–(]?\s*(?:valem\s*|vale\s*|valor\s*[:\-–]?\s*)?(\d+(?:[.,]\d+)?)\s*(?:pontos?|pts?)/gi;
   for(const m of t.matchAll(sumPat)){
