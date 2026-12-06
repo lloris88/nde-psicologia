@@ -307,7 +307,7 @@ function analyze(fileName, pdf, rules, override){
   if(row && tl && tl === turnoLetter(row.turno)) { const c = checks[checks.length - 1]; c.esperado = TURNO_NOME[tl]; }
 
   /* data */
-  const dm = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((H.data || "").trim());
+  const dm = lerData(H.data);
   const dOk = dm && (d => d.getMonth() === +dm[2] - 1 && d.getDate() === +dm[1])(new Date(+dm[3], +dm[2] - 1, +dm[1]));
   if(!(H.data || "").trim()) add("Cabeçalho", ER, "Data da aplicação", "dd/mm/aaaa", emptyTxt, "");
   else add("Cabeçalho", dOk ? OK : ER, "Data da aplicação", "dd/mm/aaaa", H.data, dOk ? "" : "Data inválida ou fora do formato.");
@@ -492,8 +492,15 @@ const ERROS_RPC = {
   limite_excedido: "muitas conferências desta prova na última hora; aguarde um pouco e tente de novo",
   payload_invalido: "dados inválidos"
 };
+/* Data do cabeçalho: aceita "24/09/2026", "24/09/26", "24.09.2026", "24-09-26" e "4/9/2026".
+   Devolve ["", "dd", "mm", "aaaa"] (como um resultado de regex) ou null. */
+function lerData(txt){
+  const m = /^(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{4}|\d{2})$/.exec((txt || "").trim());
+  if(!m) return null;
+  return [m[0], m[1].padStart(2, "0"), m[2].padStart(2, "0"), m[3].length === 2 ? "20" + m[3] : m[3]];
+}
 function isoData(br){
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((br || "").trim());
+  const m = lerData(br);
   if(!m) return null;
   const d = new Date(+m[3], +m[2] - 1, +m[1]);
   return d.getMonth() === +m[2] - 1 && d.getDate() === +m[1] ? `${m[3]}-${m[2]}-${m[1]}` : null;
